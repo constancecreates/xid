@@ -8,6 +8,20 @@ for (const box of document.querySelectorAll('[data-player]')) {
     fetch(`/api/view/${box.dataset.id}`, { method: 'POST' });
   };
 
+  // Report time spent on the video itself (not ads) so similar ones can be recommended.
+  let main = !window.fluidPlayer, unsent = 0;
+  const report = () => {
+    if (unsent) navigator.sendBeacon('/api/signal', JSON.stringify({ watch: { id: box.dataset.id, seconds: unsent } }));
+    unsent = 0;
+  };
+  setInterval(() => {
+    // Fluid Player may replace the element's source, so look it up each time
+    const v = box.querySelector('video');
+    if (main && v && !v.paused && !document.hidden && ++unsent >= 10) report();
+  }, 1000);
+  addEventListener('pagehide', report);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) report(); });
+
   // If the CDN is blocked, the browser's own player still works (without video ads).
   if (!window.fluidPlayer) {
     video.addEventListener('play', count);
@@ -34,5 +48,8 @@ for (const box of document.querySelectorAll('[data-player]')) {
     }
   });
   // count a view when the video itself plays, not the ad
-  player.on('playing', (...args) => { if (args.at(-1)?.mediaSourceType === 'source') count(); });
+  player.on('playing', (...args) => {
+    main = args.at(-1)?.mediaSourceType === 'source';
+    if (main) count();
+  });
 }

@@ -61,12 +61,14 @@ async function upload(form) {
   if (!file && !body.sourceUrl) return popup('Upload failed', 'Choose a video file or paste a direct video URL.');
   const controls = [...form.querySelectorAll('input, button, textarea')];
   const lock = on => { controls.forEach(c => { c.disabled = on; }); form.classList.toggle('busy', on); };
-  const uploading = percent => { stage.textContent = percent >= 100 ? 'Finalising...' : `Uploading video...${percent}%`; };
+  const show = (text, width) => { stage.textContent = text; $('[data-bar]', form).style.width = `${width}%`; };
+  // the last tenth of the bar is for the thumbnail and preview
+  const uploading = percent => percent >= 100 ? show('Finalising...', 95) : show(`Uploading video...${percent}%`, Math.max(3, percent * 0.9));
   const stay = e => e.preventDefault();
   lock(true);
   $('.dropdown', form).open = false;
   panel.hidden = false;
-  stage.textContent = 'Starting upload...';
+  show('Starting upload...', 3);
   addEventListener('beforeunload', stay);
   try {
     if (file) {
@@ -74,7 +76,7 @@ async function upload(form) {
       const { key, url } = await call('/api/admin/upload-url', 'POST', { type: file.type });
       await putWithProgress(url, file, uploading);
       body.key = key;
-      stage.textContent = 'Finalising...';
+      show('Finalising...', 95);
     }
     const result = await publish(body, m => uploading(m.percent));
     lock(false);
@@ -82,9 +84,8 @@ async function upload(form) {
     showMedia(form);
     $('[data-picked]', form).textContent = 'Select categories';
     $('[data-count]', form).textContent = '0/140';
-    popup('Upload successful', result.hiddenIn.length
-      ? `Posted, but its tags hide it from visitors in ${result.hiddenIn.join(' and ')}.`
-      : 'Your video is now on the site.');
+    show('Done', 100);
+    popup('Upload successful', 'Your video is now on the site.');
   } catch (err) {
     popup('Upload failed', err.message);
   } finally {
