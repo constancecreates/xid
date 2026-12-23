@@ -1,0 +1,85 @@
+@import "tailwindcss" source(none);
+@source "./*.js";
+@source "../public/js/*.js";
+
+:root { color-scheme: light dark; --bg:#fff; --panel:#f1f1f2; --line:#d9d9dc; --text:#17171a; --muted:#5d5d66; --chip:#1b1b1d; --chip-text:#fff; --red:#d42300; }
+@media (prefers-color-scheme: dark) { :root { --bg:#161616; --panel:#2e2e2e; --line:#454545; --text:#fff; --muted:#aaa; --chip:#000; } }
+
+@layer base {
+  body { @apply min-h-dvh m-0; background:var(--bg); color:var(--text); font-family:Roboto, system-ui, sans-serif; }
+  [hidden] { display:none !important; }
+  a { color:inherit; }
+  :focus-visible { outline:3px solid var(--red); outline-offset:2px; }
+  input:not([type=checkbox]):not([type=radio]), textarea { @apply w-full rounded px-3 py-2 text-base; background:var(--bg); color:var(--text); border:1px solid var(--line); }
+}
+
+@layer components {
+  .topbar { @apply flex items-center gap-1 px-2 h-14 sticky top-0 z-20; background:var(--bg); border-bottom:1px solid var(--line); padding-top:env(safe-area-inset-top); box-sizing:content-box; }
+  .icon-btn { @apply inline-flex items-center justify-center size-11 cursor-pointer bg-transparent border-0; color:var(--text); }
+  .logo { @apply text-4xl font-black tracking-tighter no-underline leading-none; } .logo b { color:var(--red); }
+  .subheader { @apply flex justify-around items-center py-3 px-2 text-sm font-bold; background:var(--panel); }
+  .subheader a { @apply flex items-center gap-2 no-underline; }
+  .red-tag { @apply px-2 py-0.5 text-white rounded-xs; background:var(--red); }
+  .searchbar { @apply flex mx-auto mt-4 max-w-2xl px-3; }
+  .searchbar button { @apply px-4 cursor-pointer; background:var(--panel); border:1px solid var(--line); color:var(--text); }
+  .drawer { @apply m-0 h-dvh max-h-none w-full max-w-sm border-0 p-0 overflow-y-auto; background:var(--panel); color:var(--text); }
+  .drawer::backdrop, .modal::backdrop { background:rgb(0 0 0 / .6); }
+  .row { @apply block px-6 py-3 text-lg no-underline cursor-pointer bg-transparent border-0; color:var(--text); border-bottom:1px solid var(--line); }
+  .sub { @apply pl-12 text-base; }
+  main { @apply mx-auto w-full max-w-[110rem] px-3 pb-8; }
+  .page-title { @apply text-xl font-bold my-4; }
+  .empty { @apply py-12 text-center; color:var(--muted); }
+  .grid-videos { @apply grid gap-x-3 gap-y-6; grid-template-columns:repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
+  .grid-related { @apply grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2 mt-4; }
+  .card { @apply block no-underline text-center; }
+  .thumb { @apply relative block aspect-video overflow-hidden bg-black; }
+  .thumb img, .thumb video { @apply absolute inset-0 size-full object-cover; }
+  .badge { @apply absolute top-1 right-1 z-10 rounded px-1.5 text-xs font-bold text-white bg-black/70; }
+  .card h2 { @apply mt-2 mb-0 text-base font-normal line-clamp-2; }
+  .grid-related h2 { @apply text-sm; } .grid-related p { @apply text-xs; }
+  .card p { @apply mt-1 mb-0 text-sm; color:var(--muted); }
+  .loading .thumb::after { content:""; @apply absolute left-1/2 top-1/2 -ml-5 -mt-5 size-10 rounded-full border-4 border-white/30 border-t-white animate-spin z-10; }
+  .pill { @apply inline-block rounded px-1.5 text-sm; background:var(--panel); color:var(--text); }
+  .btn { @apply inline-block rounded px-6 py-3 font-bold text-white no-underline cursor-pointer border-0 text-center; background:var(--red); }
+  .btn-quiet { background:var(--panel); color:var(--text); }
+  .show-more { @apply block mx-auto mt-8; background:var(--panel); color:var(--text); border:1px solid var(--line); }
+  @media (min-width:48rem) { .show-more { display:none; } }
+  .pager { @apply flex flex-wrap justify-center items-center gap-2 mt-6; }
+  .pager a, .pager b { @apply min-w-11 h-11 px-2 inline-flex items-center justify-center rounded no-underline; background:var(--panel); }
+  .pager b { background:var(--red); color:#fff; }
+  .footer { @apply mt-6 px-5 py-6 text-center text-sm leading-7; border-top:1px solid var(--line); }
+  .footer nav { @apply flex flex-wrap justify-center gap-x-4 gap-y-1; }
+  .watch { @apply mx-auto max-w-5xl; }
+  .watch-title { @apply flex flex-wrap items-center gap-2 py-3; } .watch-title h1 { @apply m-0 text-2xl font-bold wrap-anywhere; } .watch-title time { @apply text-sm; color:var(--muted); }
+  .chips { @apply flex flex-wrap gap-2 pb-3; }
+  .chip { @apply rounded-xs px-4 py-2 no-underline; background:var(--chip); color:var(--chip-text); }
+  .chip-owner { background:var(--red); @apply font-bold; }
+  .player { @apply relative bg-black -mx-3 sm:mx-0; }
+  .player video { @apply block w-full aspect-video max-h-[75dvh]; }
+  .big-play { @apply absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 size-20 rounded-full border-0 bg-black/60 cursor-pointer; }
+  .big-play::after { content:""; @apply block ml-7 border-y-[16px] border-y-transparent border-l-[28px] border-l-white; }
+  .ad-skip { @apply absolute right-2 bottom-16 rounded px-4 py-2 text-white bg-black/80 border border-white/50 cursor-pointer; }
+  .ad-click { @apply absolute left-2 top-2 rounded px-3 py-1 text-sm text-white bg-black/80; }
+  .console { @apply flex flex-wrap items-center gap-1 py-2; border-bottom:1px solid var(--line); }
+  .console > * { @apply flex flex-col items-center gap-1 px-2 text-sm font-bold no-underline bg-transparent border-0 cursor-pointer; color:var(--text); }
+  .console [aria-pressed=true] { color:var(--red); }
+  .share { @apply p-4 grid gap-3; background:var(--panel); } .share span { @apply flex gap-2; }
+  .narrow { @apply max-w-2xl; }
+  .stack { @apply grid gap-4; } .stack label:not(.inline):not(fieldset label:has([type=checkbox])) { @apply grid gap-1; }
+  .stack fieldset { @apply grid gap-3 rounded p-3 min-w-0; border:1px solid var(--line); }
+  .inline { @apply flex gap-2 items-start; }
+  .checks { @apply grid gap-2; grid-template-columns:repeat(auto-fill, minmax(8rem, 1fr)); } .checks label { @apply flex gap-2; }
+  .post { @apply flex flex-wrap gap-3 py-4; border-bottom:1px solid var(--line); }
+  .post img { @apply w-32 aspect-video object-cover self-start; } .post > div { @apply flex-1 min-w-40; } .post h2 { @apply text-base m-0; } .post form { @apply basis-full; }
+  .danger { color:var(--red); }
+  .modal { @apply m-auto max-w-sm rounded p-6 border-0; background:var(--panel); color:var(--text); }
+  .age-gate { @apply fixed inset-0 z-50 grid place-items-center p-6 text-center; background:var(--bg); } .age-gate .btn { @apply m-1; }
+  .embed { @apply bg-black; } .embed .player { margin:0; } .embed video { @apply h-dvh max-h-none; }
+}
+
+/* Foldables opened like a book: keep cards out of the hinge */
+@media (horizontal-viewport-segments: 2) {
+  main { max-width:none; padding-inline:0; }
+  .grid-videos, .grid-related { grid-template-columns:1fr 1fr; column-gap:max(1rem, calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0))); }
+}
+@media (prefers-reduced-motion: reduce) { * { animation:none !important; } }

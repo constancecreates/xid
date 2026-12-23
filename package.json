@@ -1,0 +1,14 @@
+{
+  "name": "xid",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "build": "tailwindcss -i src/styles.css -o public/app.css --minify",
+    "start": "node --env-file-if-exists=.env server.js",
+    "test": "node test/smoke.mjs"
+  },
+  "dependencies": { "ffmpeg-static": "^5.2.0", "pg": "^8.13.0" },
+  "devDependencies": { "@tailwindcss/cli": "^4.1.0", "tailwindcss": "^4.1.0" }
+}
