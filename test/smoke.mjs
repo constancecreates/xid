@@ -63,6 +63,12 @@ assert.equal((await post('/api/admin/settings', { join: 'javascript:alert(1)' },
 assert.equal((await post('/api/admin/settings', { join: 'https://example.com/j', popunder: '<script>/*pop*/</script>' }, 'PUT')).status, 200);
 assert.ok(!(await (await req('/')).text()).includes('/*pop*/'), 'admin must not get ad scripts');
 const admin = cookie; cookie = '';
+for (const p of ['/dashboard', '/dashboard/posts']) {
+  const r = await req(p, { redirect: 'manual' });
+  assert.equal(r.headers.get('location'), '/login', p);
+}
+assert.equal((await req('/login')).status, 200);
+assert.ok(!(await (await req('/')).text()).match(/href="\/(login|dashboard)/), 'no admin link on public pages');
 assert.ok((await (await req('/')).text()).includes('/*pop*/'));
 cookie = admin;
 assert.equal((await post(`/api/admin/videos/${id}`, { ...fields, title: 'Renamed' }, 'PUT')).status, 200);
