@@ -72,6 +72,24 @@ assert.ok(!(await (await req('/')).text()).match(/href="\/(login|dashboard)/), '
 assert.ok((await (await req('/')).text()).includes('/*pop*/'));
 cookie = admin;
 assert.equal((await post(`/api/admin/videos/${id}`, { ...fields, title: 'Renamed' }, 'PUT')).status, 200);
+// URL import, with the outside server faked
+const realFetch = globalThis.fetch;
+globalThis.fetch = (u, o) => String(u).startsWith('https://93.184.216.34/')
+  ? Promise.resolve(new Response(fs.readFileSync(sample), { headers: { 'content-type': 'video/mp4', 'content-length': String(fs.statSync(sample).size) } }))
+  : realFetch(u, o);
+for (const [title, tags, shown] of [['From link ebony', 'ebony', true], ['From link latina', 'latina', false]]) {
+  const out = (await (await post('/api/admin/videos', { ...fields, title, tags, sourceUrl: 'https://93.184.216.34/a.mp4', stream: true })).text()).trim().split('\n').map(JSON.parse);
+  assert.ok(out.some(m => m.percent === 100) && out.at(-1).done, JSON.stringify(out));
+  assert.ok((await (await req('/')).text()).includes(title), 'no region: visible');
+  process.env.FORCE_COUNTRY = 'NG';
+  assert.equal((await (await req('/')).text()).includes(title), shown, 'Nigeria: ' + title);
+  process.env.FORCE_COUNTRY = '';
+}
+globalThis.fetch = realFetch;
+await post('/content-removal', { url: 'https://a.example/x', email: 'a@b.co', reason: 'remove-me' });
+const reportId = (await (await req('/dashboard/reports')).text()).match(/data-delete-report="(\d+)"/)[1];
+assert.equal((await req(`/api/admin/reports/${reportId}`, { method: 'DELETE' })).status, 200);
+assert.ok(!(await (await req('/dashboard/reports')).text()).includes('remove-me'));
 if (!process.env.KEEP) {
   assert.equal((await req(`/api/admin/videos/${id}`, { method: 'DELETE' })).status, 200);
 }
