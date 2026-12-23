@@ -5,5 +5,8 @@
   "functions": {
     "api/index.js": { "maxDuration": 300, "includeFiles": "node_modules/ffmpeg-static/**" }
   },
-  "rewrites": [{ "source": "/:path*", "destination": "/api/index?__path=:path*" }]
+  "rewrites": [
+    { "source": "/", "destination": "/api/index?__path=/" },
+    { "source": "/:path*", "destination": "/api/index?__path=:path*" }
+  ]
 }
