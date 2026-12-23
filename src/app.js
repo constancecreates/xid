@@ -167,7 +167,7 @@ async function api(req, res, route, admin, ip, secure) {
   return json(res, { error: 'Not found.' }, 404);
 }
 
-const RESERVED = new Set(['dashboard', 'api', 'search', 'channel', 'embed', 'content-removal', 'uploads']);
+const RESERVED = new Set(['login', 'dashboard', 'api', 'search', 'channel', 'embed', 'content-removal', 'uploads']);
 const watchedIds = req => (cookies(req).xid_watched || '').split('.').map(Number).filter(Boolean).slice(-20);
 const countryOf = req => process.env.FORCE_COUNTRY || req.headers['x-vercel-ip-country'] || req.headers['cf-ipcountry'] || '';
 
@@ -208,8 +208,10 @@ export async function handle(req, res) {
     if (route.startsWith('/api/')) return await api(req, res, route, admin, ip, secure);
     const data = await db();
 
+    const redirect = location => send(res, 302, '', 'text/plain', { location });
+    if (route === '/login') return admin ? redirect('/dashboard') : send(res, 200, dash.loginPage());
     if (route === '/dashboard' || route.startsWith('/dashboard/')) {
-      if (!admin) return send(res, 200, dash.loginPage());
+      if (!admin) return redirect('/login');
       if (route === '/dashboard') return send(res, 200, dash.uploadPage(admin));
       if (route === '/dashboard/posts') {
         const mine = (await data.all()).filter(v => v.uploader === admin).sort((a, b) => b.createdAt - a.createdAt);

@@ -1,19 +1,9 @@
 import { CATEGORIES, SUBHEADER, MENU, FOOTER, PER_PAGE, MORE } from './config.js';
 import { esc, catSlug, clock, compact, time } from './html.js';
 import { publicUrl } from './storage.js';
+import { icon } from './icons.js';
 
-const I = {
-  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
-  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',
-  add: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8v8M8 12h8"/>',
-  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.500-6 8-6s8 2 8 6"/>',
-  eye: '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.500"/>',
-  up: '<path d="M7 11v9H3v-9zM7 11l4-8c2 0 3 1 2.500 3L13 9h6c2 0 2.500 1.500 2 3l-2 7c-.4 1-1 1-2 1H7"/>',
-  down: '<path d="M7 13V4H3v9zM7 13l4 8c2 0 3-1 2.500-3L13 15h6c2 0 2.500-1.500 2-3l-2-7c-.4-1-1-1-2-1H7"/>',
-  save: '<path d="M12 3v11m-5-5l5 5 5-5M4 20h16"/>',
-  share: '<circle cx="18" cy="5" r="2.500"/><circle cx="6" cy="12" r="2.500"/><circle cx="18" cy="19" r="2.500"/><path d="M8 11l8-5M8 13l8 5"/>'
-};
-export const icon = n => `<svg class="size-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+export { icon };
 
 export const logo = '<a href="/" class="logo" aria-label="Xid home"><b>X</b>id</a>';
 
@@ -33,32 +23,33 @@ ${noindex ? '<meta name="robots" content="noindex">' : ''}${image ? `<meta prope
 const adLink = (links, key, label, cls = '') => links[key]
   ? `<a class="${cls}" href="${esc(links[key])}" rel="sponsored noopener nofollow" target="_blank">${label}</a>`
   : `<a class="${cls}" href="#" data-unset>${label}</a>`;
+// In the footer, an entry without a URL is plain text, so only real links are underlined.
+const footerItem = (links, key, label) => links[key] ? adLink(links, key, label) : `<span>${label}</span>`;
+const item = (key, label) => `${icon(key)}<span>${label}</span>`;
 
 export function layout({ title, body, settings, admin, meta, scripts = '' }) {
   const links = settings.links || {};
-  const badge = k => k === 'join' ? '<span class="red-tag">RED</span>' : '';
   // Ad scripts never run for a signed-in admin: a third-party script on this origin could use the admin session.
   const popunder = admin ? '' : settings.popunder || '';
   return `${head(title, meta)}<body>
-<header class="topbar">
-  <button class="icon-btn" data-open="menu" aria-label="Open menu">${icon('menu')}</button>
-  <button class="icon-btn" data-search aria-label="Search">${icon('search')}</button>
-  <div class="grow flex justify-center">${logo}</div>
-  <button class="icon-btn" data-install aria-label="Add to Home screen" title="Add to Home screen">${icon('add')}</button>
-  <a class="icon-btn" href="/dashboard" aria-label="Admin sign in">${icon('user')}</a>
+<header class="topbar site">
+  <div class="flex"><button class="icon-btn" data-open="menu" aria-label="Open menu">${icon('menu')}</button>
+  <button class="icon-btn" data-search aria-label="Search">${icon('search')}</button></div>
+  ${logo}
+  <button class="install-btn" data-install aria-label="Add to Home screen" title="Add to Home screen">${icon('install')}</button>
 </header>
-<nav class="subheader">${SUBHEADER.map(([k, l]) => adLink(links, k, badge(k) + `<span>${l}</span>`)).join('')}</nav>
+<nav class="subheader">${SUBHEADER.map(([k, l]) => adLink(links, k, `<i class="${k === 'join' ? 'red-tag' : ''}">${icon(k)}</i><span>${l}</span>`)).join('')}</nav>
 <form class="searchbar" action="/search" hidden><input name="q" type="search" placeholder="Search Xid videos" aria-label="Search videos" required><button aria-label="Search">${icon('search')}</button></form>
 <dialog id="menu" class="drawer">
   <button class="icon-btn" data-close aria-label="Close menu">${icon('close')}</button>
-  ${adLink(links, MENU[0][0], MENU[0][1], 'row')}
-  <details><summary class="row">Categories</summary>${CATEGORIES.map(c => `<a class="row sub" href="/${catSlug(c)}">${esc(c)}</a>`).join('')}</details>
-  ${MENU.slice(1).map(([k, l]) => adLink(links, k, l, 'row')).join('')}
+  ${adLink(links, MENU[0][0], item(...MENU[0]), 'row')}
+  <details><summary class="row">${item('categories', 'Categories')}${icon('chevron')}</summary>${CATEGORIES.map(c => `<a class="row sub" href="/${catSlug(c)}">${esc(c)}</a>`).join('')}</details>
+  ${MENU.slice(1).map(([k, l]) => adLink(links, k, item(k, l), 'row')).join('')}
 </dialog>
 <main>${body}</main>
 <footer class="footer">
   <p><strong>Xid</strong> is a video site for adults aged 18 and over. Parents can block it: this site carries the RTA label.</p>
-  <nav>${FOOTER.map(([k, l]) => adLink(links, k, l)).join('')}<a href="/content-removal">Content removal</a></nav>
+  <nav>${FOOTER.map(([k, l]) => footerItem(links, k, l)).join('')}<a href="/content-removal">Content removal</a></nav>
 </footer>
 <dialog id="install-help" class="modal"><h2>Add Xid to your Home screen</h2>
   <p>iPhone or iPad: tap Share, then Add to Home Screen.</p><p>Android or desktop: open the browser menu, then choose Install app or Add to Home screen.</p>
