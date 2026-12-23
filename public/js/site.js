@@ -5,6 +5,9 @@ let adult = false;
 try { adult = localStorage.getItem('xid_adult') === '1'; } catch {}
 if (!adult && $('#age')) $('#age').hidden = false;
 
+// lets iOS show :active styles on tap
+document.addEventListener('touchstart', () => {}, { passive: true });
+
 // add to home screen
 let installPrompt;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; });
