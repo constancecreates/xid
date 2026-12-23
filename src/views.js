@@ -91,11 +91,10 @@ ${pagination(base, page, pages)}`;
 }
 
 export function player(v, settings, admin) {
+  const type = v.videoKey.endsWith('.webm') ? 'video/webm' : 'video/mp4';
   return `<div class="player" data-player data-id="${v.id}" data-vast="${esc(admin ? '' : settings.vast || '')}">
-  <video src="${esc(publicUrl(v.videoKey))}" poster="${esc(publicUrl(v.thumbKey))}" controls playsinline preload="metadata"></video>
-  <button class="big-play" aria-label="Play video"></button>
-  <a class="ad-click" target="_blank" rel="sponsored noopener" hidden>Visit advertiser</a>
-  <button class="ad-skip" hidden></button></div>`;
+  <video id="xid-player" poster="${esc(publicUrl(v.thumbKey))}" controls controlslist="nodownload" playsinline preload="metadata">
+  <source src="${esc(publicUrl(v.videoKey))}" type="${type}"></video></div>`;
 }
 
 export function videoPage({ v, related, settings, admin, origin }) {

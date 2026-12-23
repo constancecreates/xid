@@ -224,7 +224,7 @@ export async function handle(req, res) {
     const settings = await data.getSettings();
     const origin = process.env.SITE_URL?.replace(/\/$/, '') || `${secure ? 'https' : 'http'}://${req.headers.host}`;
     const page = (title, body, extra = {}) => view.layout({ title, body, settings, admin, ...extra });
-    const scripts = '<script src="/js/player.js" defer></script>';
+    const scripts = '<script src="https://cdn.fluidplayer.com/v3/current/fluidplayer.min.js" defer></script><script src="/js/player.js" defer></script>';
     const notFound = () => send(res, 404, page('Not found', '<p class="empty">That page does not exist. <a href="/">Go to the newest videos.</a></p>'));
 
     if (route === '/content-removal') {

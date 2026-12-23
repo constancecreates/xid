@@ -53,7 +53,6 @@
   .card h2 { @apply mt-2 mb-0 text-base font-normal line-clamp-2; }
   .grid-related h2 { @apply text-sm; } .grid-related p { @apply text-xs; }
   .card p { @apply mt-1 mb-0 text-sm; color:var(--muted); }
-  .loading .thumb::after { content:""; @apply absolute left-1/2 top-1/2 -ml-5 -mt-5 size-10 rounded-full border-4 border-white/30 border-t-white animate-spin z-10; }
   .pill { @apply inline-block rounded px-1.5 text-sm; background:var(--panel); color:var(--text); }
   .btn { @apply inline-block rounded px-6 py-3 font-bold text-white no-underline cursor-pointer border-0 text-center; background:var(--red); }
   .btn-quiet { background:var(--panel); color:var(--text); }
@@ -72,12 +71,9 @@
   .chips { @apply flex flex-wrap gap-2 pb-3; }
   .chip { @apply rounded-xs px-4 py-2 no-underline; background:var(--chip); color:var(--chip-text); }
   .chip-owner { background:var(--red); @apply font-bold; }
-  .player { @apply relative bg-black -mx-3 sm:mx-0; }
-  .player video { @apply block w-full aspect-video max-h-[75dvh]; }
-  .big-play { @apply absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 size-20 rounded-full border-0 bg-black/60 cursor-pointer; }
-  .big-play::after { content:""; @apply block ml-7 border-y-[16px] border-y-transparent border-l-[28px] border-l-white; }
-  .ad-skip { @apply absolute right-2 bottom-16 rounded px-4 py-2 text-white bg-black/80 border border-white/50 cursor-pointer; }
-  .ad-click { @apply absolute left-2 top-2 rounded px-3 py-1 text-sm text-white bg-black/80; }
+  .player { @apply relative aspect-video max-h-[75dvh] bg-black -mx-3 sm:mx-0; }
+  .player video { @apply block size-full; }
+  .player .fluid_video_wrapper { width:100% !important; height:100% !important; }
   .console { @apply flex flex-wrap items-center gap-1 py-2; border-bottom:1px solid var(--line); }
   .console > * { @apply flex flex-col items-center gap-1 px-2 text-sm font-bold no-underline bg-transparent border-0 cursor-pointer; color:var(--text); }
   .console [aria-pressed=true] { color:var(--red); }
@@ -88,7 +84,7 @@
   .danger { color:var(--red); }
   .modal { @apply m-auto max-w-sm rounded p-6 border-0; background:var(--panel); color:var(--text); }
   .age-gate { @apply fixed inset-0 z-50 grid place-items-center p-6 text-center; background:var(--bg); } .age-gate .btn { @apply m-1; }
-  .embed { @apply bg-black; } .embed .player { margin:0; } .embed video { @apply h-dvh max-h-none; }
+  .embed { @apply bg-black; } .embed .player { @apply m-0 h-dvh max-h-none; aspect-ratio:auto; }
 }
 
 @layer components {
