@@ -27,8 +27,9 @@ async function jsonStore() {
     async remove(id) { db.videos = db.videos.filter(v => v.id !== id); await save(); },
     async getSettings() { return db.settings; },
     async setSettings(s) { db.settings = s; await save(); },
-    async addReport(r) { db.reports.push(r); await save(); },
-    async reports() { return db.reports.slice(-100).reverse(); }
+    async addReport(r) { db.reports.push({ ...r, id: ++db.seq }); await save(); },
+    async reports() { return db.reports.slice(-100).reverse().map(r => ({ ...r, id: r.id ?? r.at })); },
+    async removeReport(id) { db.reports = db.reports.filter(r => (r.id ?? r.at) !== id); await save(); }
   };
 }
 
@@ -54,7 +55,8 @@ async function pgStore() {
     async getSettings() { return (await q('SELECT data FROM settings WHERE id = 1'))[0]?.data || {}; },
     async setSettings(s) { await q('INSERT INTO settings VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET data = $1', [s]); },
     async addReport(r) { await q('INSERT INTO reports (data) VALUES ($1)', [r]); },
-    async reports() { return (await q('SELECT data FROM reports ORDER BY id DESC LIMIT 100')).map(r => r.data); }
+    async reports() { return (await q('SELECT id, data FROM reports ORDER BY id DESC LIMIT 100')).map(r => ({ ...r.data, id: r.id })); },
+    async removeReport(id) { await q('DELETE FROM reports WHERE id = $1', [id]); }
   };
 }
 

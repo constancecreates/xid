@@ -41,3 +41,8 @@ export function rank(rows, { region = null, watched = [], exclude = null } = {})
   liked.sort((a, b) => score(b) - score(a) || newest(a, b));
   return liked.concat(rest);
 }
+
+// Names of the regions whose visitors will not be shown a video with these tags.
+const NAMES = { africaCaribbean: 'Africa and the Caribbean', europeAsia: 'Europe and Asia', americas: 'the Americas' };
+export const hiddenIn = tags => Object.keys(NAMES)
+  .filter(region => !rank([{ id: 1, tags, createdAt: 0 }], { region }).length).map(region => NAMES[region]);

@@ -6,7 +6,7 @@ import { db } from './db.js';
 import * as store from './storage.js';
 import { processVideo, download } from './media.js';
 import { currentAdmin, checkLogin, sessionCookie, cookies, throttled } from './auth.js';
-import { rank, regionFor } from './feed.js';
+import { rank, regionFor, hiddenIn } from './feed.js';
 import { CATEGORIES, BLOCKED_TERMS, LINK_GROUPS, PER_PAGE, RELATED, APPLY_REGION_TO_CATEGORY_PAGES } from './config.js';
 import { slugify, catSlug, esc } from './html.js';
 import * as view from './views.js';
@@ -73,19 +73,21 @@ function cleanFields(body) {
   return { title, categories, tags };
 }
 
-async function createVideo(body, admin) {
+async function createVideo(body, admin, onProgress = () => {}) {
   const fields = cleanFields(body);
   if (!body.attest) throw new Error('Confirm age, consent and rights before uploading.');
   const data = await db();
   let videoKey = body.key, temp;
   try {
     if (body.sourceUrl) {
-      temp = await download(body.sourceUrl);
+      // first half of the bar is fetching the link, second half is saving it to storage
+      temp = await download(body.sourceUrl, f => onProgress(f * 50));
       videoKey = `${crypto.randomUUID()}.${temp.type === 'video/webm' ? 'webm' : 'mp4'}`;
-      await store.putFile(videoKey, temp.file, temp.type);
+      await store.putFile(videoKey, temp.file, temp.type, f => onProgress(50 + f * 50));
     } else if (!isKey(videoKey) || !(await store.exists(videoKey))) throw new Error('Choose a video file.');
     const rows = await data.all();
     if (rows.some(v => v.videoKey === videoKey)) throw new Error('That file is already posted.');
+    onProgress(100);
     const media = await processVideo(videoKey, temp?.file);
     let slug = slugify(fields.title);
     for (let n = 2; rows.some(v => v.uploader === admin && v.slug === slug); n++) slug = `${slugify(fields.title)}_${n}`;
@@ -96,6 +98,24 @@ async function createVideo(body, admin) {
   } finally {
     if (temp) await fs.promises.rm(temp.file, { force: true });
   }
+}
+
+// Sends one JSON object per line while a video is imported and processed.
+async function streamUpload(res, body, admin) {
+  res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no' });
+  const line = data => res.write(JSON.stringify(data) + '\n');
+  let last = -1;
+  try {
+    const video = await createVideo(body, admin, value => {
+      const percent = Math.floor(value);
+      if (percent > last) line({ percent: (last = percent) });
+    });
+    line({ done: true, hiddenIn: hiddenIn(video.tags) });
+  } catch (e) {
+    console.error(e);
+    line({ error: e.message || 'Upload failed.' });
+  }
+  res.end();
 }
 
 async function api(req, res, route, admin, ip, secure) {
@@ -143,7 +163,11 @@ async function api(req, res, route, admin, ip, secure) {
   }
   if (b === 'videos') {
     const id = Number(route.split('/')[4]);
-    if (req.method === 'POST') return json(res, { id: (await createVideo(await input(req), admin)).id });
+    if (req.method === 'POST') {
+      const body = await input(req);
+      if (body.stream) return await streamUpload(res, body, admin);
+      return json(res, { id: (await createVideo(body, admin)).id });
+    }
     const video = (await data.all()).find(v => v.id === id && v.uploader === admin);
     if (!video) return json(res, { error: 'Video not found.' }, 404);
     if (req.method === 'PUT') { await data.update(id, cleanFields(await input(req))); return json(res, { ok: true }); }
@@ -152,6 +176,10 @@ async function api(req, res, route, admin, ip, secure) {
       await Promise.all([video.videoKey, video.thumbKey, video.previewKey].map(store.remove));
       return json(res, { ok: true });
     }
+  }
+  if (req.method === 'DELETE' && b === 'reports') {
+    await data.removeReport(Number(route.split('/')[4]));
+    return json(res, { ok: true });
   }
   if (req.method === 'PUT' && b === 'settings') {
     const body = await input(req);

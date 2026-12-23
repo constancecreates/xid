@@ -2,7 +2,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Readable } from 'node:stream';
+import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 export const isS3 = () => Boolean(process.env.S3_BUCKET);
@@ -34,14 +34,21 @@ export function presign(method, key, { expires = 3600, now = new Date(), env = p
 export const publicUrl = key =>
   !key ? '' : isS3() ? `${process.env.S3_PUBLIC_URL.replace(/\/$/, '')}/${key}` : `/uploads/${key}`;
 
-export async function putFile(key, file, type) {
+export async function putFile(key, file, type, onProgress = () => {}) {
   if (!isS3()) {
     await fs.promises.mkdir(LOCAL_DIR, { recursive: true });
-    return fs.promises.copyFile(file, localPath(key));
+    await fs.promises.copyFile(file, localPath(key));
+    return onProgress(1);
   }
   const { size } = await fs.promises.stat(file);
+  let sent = 0;
+  const counter = new Transform({
+    transform(chunk, _e, done) { sent += chunk.length; onProgress(sent / size); done(null, chunk); }
+  });
+  const source = fs.createReadStream(file);
+  source.on('error', e => counter.destroy(e));
   const res = await fetch(presign('PUT', key), {
-    method: 'PUT', duplex: 'half', body: Readable.toWeb(fs.createReadStream(file)),
+    method: 'PUT', duplex: 'half', body: Readable.toWeb(source.pipe(counter)),
     headers: { 'content-length': String(size), 'content-type': type }
   });
   if (!res.ok) throw new Error(`Storage upload failed (${res.status}). Check the S3 settings.`);

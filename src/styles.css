@@ -109,10 +109,11 @@
   .media-box { @apply grid place-items-center min-h-40 rounded-2xl overflow-hidden text-center break-all; border:1px dashed var(--edge); color:var(--muted); background:var(--page); }
   .media-box p { @apply px-4; } .media-box video { @apply w-full max-h-80; }
   .upload-box { @apply grid gap-3 rounded-2xl p-4; background:var(--page); border:1px solid var(--edge); }
-  .source-row { @apply flex gap-3; } .source-row input { @apply flex-1 min-w-0; }
-  @media (max-width:22.4rem) { .source-row { @apply flex-col; } .source-row input { @apply flex-none w-full; } }
-  .source-row input[type=file] { @apply rounded-xl px-3 py-3 text-sm; background:var(--card); border:1px solid var(--edge); }
-  .btn-line { @apply shrink-0 rounded-xl px-4 py-3 font-bold cursor-pointer; background:var(--card); color:var(--text); border:1px solid var(--edge); }
+  .upload-box input[type=file] { @apply w-full min-w-0 rounded-xl px-3 py-3 text-sm; background:var(--card); border:1px solid var(--edge); }
+  .loading-panel { @apply flex flex-col items-center gap-3 py-4 font-bold; } .loading-panel p { @apply m-0; }
+  .spinner { @apply size-10 rounded-full border-4 animate-spin; border-color:var(--edge); border-top-color:var(--text); }
+  .busy input, .busy .dropdown, .busy .upload-box { @apply opacity-50; } .busy .dropdown { @apply pointer-events-none; }
+  .dash .modal { @apply text-center w-[calc(100%-2rem)] max-w-sm; background:var(--card); border:1px solid var(--edge); }
   .divider { @apply flex items-center gap-3 m-0 text-xs uppercase tracking-widest; color:var(--muted); }
   .divider::before, .divider::after { content:""; @apply flex-1 h-px; background:var(--edge); }
   .btn-main { @apply rounded-xl border-0 py-4 font-bold text-base cursor-pointer; background:var(--text); color:var(--bg); }

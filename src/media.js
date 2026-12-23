@@ -75,7 +75,7 @@ async function assertPublic(url) {
 }
 
 // Downloads a direct .mp4/.webm link to a temp file.
-export async function download(source) {
+export async function download(source, onProgress = () => {}) {
   let url = new URL(source), res;
   for (let hop = 0; ; hop++) {
     await assertPublic(url);
@@ -90,8 +90,9 @@ export async function download(source) {
   const max = Number(process.env.MAX_IMPORT_MB || 450) * 1024 * 1024;
   const file = path.join(os.tmpdir(), `xid-${crypto.randomUUID()}`);
   let got = 0;
+  const total = Number(res.headers.get('content-length')) || 0;
   const limit = new Transform({
-    transform(chunk, _e, done) { got += chunk.length; done(got > max ? new Error('File is too large to import.') : null, chunk); }
+    transform(chunk, _e, done) { got += chunk.length; if (total) onProgress(Math.min(got / total, 1)); done(got > max ? new Error('File is too large to import.') : null, chunk); }
   });
   try { await pipeline(Readable.fromWeb(res.body), limit, fs.createWriteStream(file)); }
   catch (e) { await fs.promises.rm(file, { force: true }); throw e; }
