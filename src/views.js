@@ -49,7 +49,7 @@ export function layout({ title, body, settings, admin, meta, scripts = '' }) {
 <main>${body}</main>
 <footer class="footer">
   <p><strong>Xid</strong> is a video site for adults aged 18 and over. Parents can block it: this site carries the RTA label.</p>
-  <nav>${FOOTER.map(([k, l]) => footerItem(links, k, l)).join('')}<a href="/content-removal">Content removal</a></nav>
+  <nav>${FOOTER.map(([k, l]) => footerItem(links, k, l)).join('')}<a href="/content-removal">Content removal</a><button type="button" data-forget>Reset my recommendations</button></nav>
 </footer>
 <dialog id="install-help" class="modal"><h2>Add Xid to your Home screen</h2>
   <p>iPhone or iPad: tap Share, then Add to Home Screen.</p><p>Android or desktop: open the browser menu, then choose Install app or Add to Home screen.</p>

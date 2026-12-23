@@ -6,8 +6,9 @@ import { db } from './db.js';
 import * as store from './storage.js';
 import { processVideo, download } from './media.js';
 import { currentAdmin, checkLogin, sessionCookie, cookies, throttled } from './auth.js';
-import { rank, regionFor, hiddenIn } from './feed.js';
-import { CATEGORIES, BLOCKED_TERMS, LINK_GROUPS, PER_PAGE, RELATED, APPLY_REGION_TO_CATEGORY_PAGES } from './config.js';
+import { rank, opened, watched, shown, hasTaste } from './feed.js';
+import { visitor } from './visitor.js';
+import { CATEGORIES, BLOCKED_TERMS, LINK_GROUPS, PER_PAGE, RELATED, MORE } from './config.js';
 import { slugify, catSlug, esc } from './html.js';
 import * as view from './views.js';
 import * as dash from './dashboard.js';
@@ -110,7 +111,7 @@ async function streamUpload(res, body, admin) {
       const percent = Math.floor(value);
       if (percent > last) line({ percent: (last = percent) });
     });
-    line({ done: true, hiddenIn: hiddenIn(video.tags) });
+    line({ done: true, id: video.id });
   } catch (e) {
     console.error(e);
     line({ error: e.message || 'Upload failed.' });
@@ -123,10 +124,12 @@ async function api(req, res, route, admin, ip, secure) {
   const [, , a, b] = route.split('/');
   if (req.method === 'GET' && a === 'more') {
     const q = new URL(req.url, 'http://x').searchParams;
-    const offset = Math.max(0, parseInt(q.get('offset')) || 0);
-    const list = await feed(req, data, q.get('path') || '/', q.get('q') || '');
-    return json(res, { html: (list?.rows || []).slice(offset, offset + 8).map(view.card).join(''),
-      done: !list || offset + 8 >= list.rows.length });
+    // skip what is already on screen, because the order can change while someone browses
+    const have = new Set((q.get('have') || '').split('.').map(Number));
+    const { profile } = await visitor(req, res, ip, secure);
+    const list = await feed(data, profile, q.get('path') || '/', q.get('q') || '');
+    const left = (list?.rows || []).filter(v => !have.has(v.id));
+    return json(res, { html: left.slice(0, MORE).map(view.card).join(''), done: left.length <= MORE });
   }
   // same-origin check for every state change
   const origin = req.headers.origin;
@@ -138,6 +141,21 @@ async function api(req, res, route, admin, ip, secure) {
     if (cookies(req)[name] || !['views', 'likes', 'dislikes'].includes(field)) return json(res, { counted: false });
     await data.bump(id, field);
     return json(res, { counted: true }, 200, { 'set-cookie': `${name}=1; Path=/; Max-Age=21600; SameSite=Lax` });
+  }
+  if (req.method === 'POST' && a === 'signal') {
+    const body = await input(req);
+    const rows = await data.all();
+    const who = await visitor(req, res, ip, secure);
+    const ids = new Set(rows.map(v => v.id));
+    shown(who.profile, [].concat(body.seen || []).map(Number).filter(id => ids.has(id)).slice(0, 100));
+    const video = rows.find(v => v.id === Number(body.watch?.id));
+    if (video) watched(who.profile, video, Number(body.watch.seconds) || 0);
+    await who.save();
+    return json(res, { ok: true });
+  }
+  if (req.method === 'POST' && a === 'forget') {
+    await (await visitor(req, res, ip, secure)).forget();
+    return json(res, { ok: true });
   }
   if (req.method === 'POST' && a === 'login') {
     if (throttled(ip)) return json(res, { error: 'Too many tries. Wait 15 minutes.' }, 429);
@@ -196,28 +214,22 @@ async function api(req, res, route, admin, ip, secure) {
 }
 
 const RESERVED = new Set(['login', 'dashboard', 'api', 'search', 'channel', 'embed', 'content-removal', 'uploads']);
-const watchedIds = req => (cookies(req).xid_watched || '').split('.').map(Number).filter(Boolean).slice(-20);
-const countryOf = req => process.env.FORCE_COUNTRY || req.headers['x-vercel-ip-country'] || req.headers['cf-ipcountry'] || '';
-
 // Resolves a listing path to its heading, page number and full ordered list of videos.
-async function feed(req, data, route, search = '') {
+async function feed(data, profile, route, search = '') {
   const parts = route.split('/').filter(Boolean);
   const page = /^\d+$/.test(parts.at(-1) || '') ? Number(parts.pop()) : 1;
   if (page < 1) return null;
   const rows = await data.all();
-  const region = regionFor(countryOf(req));
-  const watched = watchedIds(req);
-  if (!parts.length) return { heading: watched.length ? 'For you' : 'Newest videos', base: '/', page, rows: rank(rows, { region, watched }) };
+  const list = (heading, base, items) => ({ heading, base, page, rows: rank(items, profile) });
+  if (!parts.length) return list(hasTaste(profile) ? 'For you' : 'Newest videos', '/', rows);
   if (parts[0] === 'search' && parts.length === 1) {
     const q = search.toLowerCase();
-    return { heading: `Results for "${search}"`, base: '/search', page, rows: rank(rows.filter(v => v.title.toLowerCase().includes(q)), { region }) };
+    return list(`Results for "${search}"`, '/search', rows.filter(v => v.title.toLowerCase().includes(q)));
   }
   if (parts[0] === 'channel' && parts.length === 2)
-    return { heading: parts[1], base: `/channel/${parts[1]}`, page, rows: rank(rows.filter(v => v.uploader === parts[1]), { region }) };
+    return list(parts[1], `/channel/${parts[1]}`, rows.filter(v => v.uploader === parts[1]));
   const category = parts.length === 1 && CATEGORIES.find(c => catSlug(c) === parts[0]);
-  if (!category) return null;
-  return { heading: `${category} videos`, base: `/${parts[0]}`, page,
-    rows: rank(rows.filter(v => v.categories.includes(category)), APPLY_REGION_TO_CATEGORY_PAGES ? { region } : {}) };
+  return category ? list(`${category} videos`, `/${parts[0]}`, rows.filter(v => v.categories.includes(category))) : null;
 }
 
 export async function handle(req, res) {
@@ -275,14 +287,20 @@ export async function handle(req, res) {
       const rows = await data.all();
       const v = rows.find(x => x.uploader === parts[0] && x.slug === parts[1]);
       if (!v) return notFound();
-      const related = rank(rows, { region: regionFor(countryOf(req)), watched: [...watchedIds(req), v.id], exclude: v.id }).slice(0, RELATED);
+      const who = await visitor(req, res, ip, secure);
+      who.remember();
+      opened(who.profile, v);
+      await who.save();
+      const related = rank(rows, who.profile, { exclude: v.id }).slice(0, RELATED);
       return send(res, 200, page(`${v.title} - Xid`, view.videoPage({ v, related, settings, admin, origin }),
         { meta: { image: new URL(store.publicUrl(v.thumbKey), origin).href }, scripts }));
     }
 
     const search = url.searchParams.get('q') || '';
-    const list = await feed(req, data, route, search);
+    const who = await visitor(req, res, ip, secure);
+    const list = await feed(data, who.profile, route, search);
     if (!list || (list.page > 1 && (list.page - 1) * PER_PAGE >= list.rows.length)) return notFound();
+    who.remember();
     return send(res, 200, page(`${list.heading} - Xid`, view.listing({
       heading: list.heading, page: list.page, total: list.rows.length,
       videos: list.rows.slice((list.page - 1) * PER_PAGE, list.page * PER_PAGE),

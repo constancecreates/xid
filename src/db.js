@@ -19,6 +19,8 @@ async function jsonStore() {
     await fs.rename(FILE + '.tmp', FILE);
   }));
   const find = id => db.videos.find(v => v.id === id);
+  db.profiles ||= {};
+  const fresh = (p, days) => p && Date.now() - p.updated < days * 864e5;
   return {
     async all() { return db.videos.map(v => ({ ...v })); },
     async insert(v) { const row = { ...v, id: ++db.seq, views: 0, likes: 0, dislikes: 0 }; db.videos.push(row); await save(); return row; },
@@ -27,6 +29,13 @@ async function jsonStore() {
     async remove(id) { db.videos = db.videos.filter(v => v.id !== id); await save(); },
     async getSettings() { return db.settings; },
     async setSettings(s) { db.settings = s; await save(); },
+    async getProfile(key, days = 90) { const p = db.profiles[key]; return fresh(p, days) ? structuredClone(p.data) : null; },
+    async saveProfile(key, data) {
+      for (const k in db.profiles) if (!fresh(db.profiles[k], 90)) delete db.profiles[k];
+      db.profiles[key] = { data: structuredClone(data), updated: Date.now() };
+      await save();
+    },
+    async removeProfile(key) { delete db.profiles[key]; await save(); },
     async addReport(r) { db.reports.push({ ...r, id: ++db.seq }); await save(); },
     async reports() { return db.reports.slice(-100).reverse().map(r => ({ ...r, id: r.id ?? r.at })); },
     async removeReport(id) { db.reports = db.reports.filter(r => (r.id ?? r.at) !== id); await save(); }
@@ -41,7 +50,8 @@ async function pgStore() {
       id SERIAL PRIMARY KEY, data JSONB NOT NULL,
       views INT NOT NULL DEFAULT 0, likes INT NOT NULL DEFAULT 0, dislikes INT NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS settings (id INT PRIMARY KEY, data JSONB NOT NULL);
-    CREATE TABLE IF NOT EXISTS reports (id SERIAL PRIMARY KEY, data JSONB NOT NULL)`);
+    CREATE TABLE IF NOT EXISTS reports (id SERIAL PRIMARY KEY, data JSONB NOT NULL);
+    CREATE TABLE IF NOT EXISTS profiles (key TEXT PRIMARY KEY, data JSONB NOT NULL, updated TIMESTAMPTZ NOT NULL DEFAULT now())`);
   const row = r => ({ ...r.data, id: r.id, views: r.views, likes: r.likes, dislikes: r.dislikes });
   return {
     async all() { return (await q('SELECT * FROM videos')).map(row); },
@@ -54,6 +64,14 @@ async function pgStore() {
     async remove(id) { await q('DELETE FROM videos WHERE id = $1', [id]); },
     async getSettings() { return (await q('SELECT data FROM settings WHERE id = 1'))[0]?.data || {}; },
     async setSettings(s) { await q('INSERT INTO settings VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET data = $1', [s]); },
+    async getProfile(key, days = 90) {
+      return (await q('SELECT data FROM profiles WHERE key = $1 AND updated > now() - make_interval(days => $2)', [key, days]))[0]?.data || null;
+    },
+    async saveProfile(key, data) {
+      await q('INSERT INTO profiles (key, data) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET data = $2, updated = now()', [key, data]);
+      if (Math.random() < 0.01) await q("DELETE FROM profiles WHERE updated < now() - interval '90 days'");
+    },
+    async removeProfile(key) { await q('DELETE FROM profiles WHERE key = $1', [key]); },
     async addReport(r) { await q('INSERT INTO reports (data) VALUES ($1)', [r]); },
     async reports() { return (await q('SELECT id, data FROM reports ORDER BY id DESC LIMIT 100')).map(r => ({ ...r.data, id: r.id })); },
     async removeReport(id) { await q('DELETE FROM reports WHERE id = $1', [id]); }

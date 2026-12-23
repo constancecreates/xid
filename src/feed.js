@@ -1,48 +1,63 @@
-import { COUNTRIES, REGIONS, REGION_TAGS, MINOR_EVERY } from './config.js';
+// Every video is shown. A visitor's own clicks and watch time decide the order.
+export const MAX_SHOWS = 4;     // thumbnails seen this often without a click move to the back
+export const MAX_OPENS = 2;     // videos opened this often move to the back
+const EXPLORE_EVERY = 4;        // every 4th slot is a newest video outside their usual taste
 
-export const regionFor = country =>
-  Object.keys(COUNTRIES).find(r => COUNTRIES[r].has(country)) || null;
-
+export const emptyProfile = () => ({ likes: {}, videos: {} });
+const traits = v => [...v.tags, ...v.categories.map(c => `category:${c}`)];
 const newest = (a, b) => b.createdAt - a.createdAt || b.id - a.id;
+const stats = (profile, id) => (profile.videos[id] ||= { shows: 0, opens: 0, seconds: 0 });
 
-function applyRegion(rows, region) {
-  const rule = REGIONS[region];
-  if (!rule) return rows;
-  const main = [], minor = [];
-  for (const v of rows) {
-    const regional = v.tags.filter(t => REGION_TAGS.includes(t));
-    if (!regional.length || regional.some(t => rule.only.includes(t))) main.push(v);
-    else if (rule.minor && regional.some(t => rule.minor.includes(t))) minor.push(v);
+function like(profile, v, points) {
+  for (const t of traits(v)) profile.likes[t] = (profile.likes[t] || 0) + points;
+}
+
+export function opened(profile, v) {
+  // older interests fade, so the feed follows what someone likes now
+  for (const t in profile.likes) {
+    profile.likes[t] *= 0.95;
+    if (profile.likes[t] < 0.05) delete profile.likes[t];
   }
-  if (!minor.length) return main;
+  const s = stats(profile, v.id);
+  s.opens++;
+  s.seconds = 0;
+  like(profile, v, 1);
+}
+
+// A full watch is worth three clicks. Time beyond the video's length is ignored.
+export function watched(profile, v, seconds) {
+  const s = stats(profile, v.id);
+  const length = Math.max(v.duration || 0, 1);
+  const counted = Math.max(0, Math.min(seconds, 30, length - s.seconds));
+  s.seconds += counted;
+  like(profile, v, 3 * counted / length);
+}
+
+export function shown(profile, ids) {
+  for (const id of ids) stats(profile, id).shows++;
+}
+
+export const hasTaste = profile => Object.keys(profile.likes).length > 0;
+
+export function rank(rows, profile = emptyProfile(), { exclude = null } = {}) {
+  const liked = [], other = [], tired = [];
+  const score = v => traits(v).reduce((n, t) => n + (profile.likes[t] || 0), 0) / Math.sqrt(traits(v).length || 1);
+  for (const v of rows) {
+    if (v.id === exclude) continue;
+    const s = profile.videos[v.id];
+    if (s && (s.opens >= MAX_OPENS || (!s.opens && s.shows >= MAX_SHOWS))) tired.push(v);
+    else (score(v) > 0 ? liked : other).push(v);
+  }
+  liked.sort((a, b) => score(b) - score(a) || newest(a, b));
+  other.sort(newest);
+  const times = v => profile.videos[v.id].shows + profile.videos[v.id].opens;
+  tired.sort((a, b) => times(a) - times(b) || newest(a, b));
   const out = [];
   let i = 0, j = 0;
-  while (i < main.length || j < minor.length) {
-    const minorTurn = (out.length + 1) % MINOR_EVERY === 0;
-    if (j < minor.length && (minorTurn || i >= main.length)) {
-      out.push(minor[j++]);
-    } else out.push(main[i++]);
+  while (i < liked.length || j < other.length) {
+    const explore = (out.length + 1) % EXPLORE_EVERY === 0;
+    if (i < liked.length && (!explore || j >= other.length)) out.push(liked[i++]);
+    else out.push(other[j++]);
   }
-  return out;
+  return out.concat(tired);
 }
-
-// Newest first; after clicks, videos sharing tags with them come first, then everything else by date.
-export function rank(rows, { region = null, watched = [], exclude = null } = {}) {
-  const sorted = rows.filter(v => v.id !== exclude).sort(newest);
-  const weight = new Map();
-  watched.forEach((id, i) => {
-    const v = rows.find(r => r.id === id);
-    v?.tags.forEach(t => weight.set(t, (weight.get(t) || 0) + 1 + i / watched.length));
-  });
-  if (!weight.size) return applyRegion(sorted, region);
-  const score = v => v.tags.reduce((n, t) => n + (weight.get(t) || 0), 0);
-  const liked = [], rest = [];
-  for (const v of applyRegion(sorted, region)) (score(v) > 0 ? liked : rest).push(v);
-  liked.sort((a, b) => score(b) - score(a) || newest(a, b));
-  return liked.concat(rest);
-}
-
-// Names of the regions whose visitors will not be shown a video with these tags.
-const NAMES = { africaCaribbean: 'Africa and the Caribbean', europeAsia: 'Europe and Asia', americas: 'the Americas' };
-export const hiddenIn = tags => Object.keys(NAMES)
-  .filter(region => !rank([{ id: 1, tags, createdAt: 0 }], { region }).length).map(region => NAMES[region]);

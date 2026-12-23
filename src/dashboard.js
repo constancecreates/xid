@@ -3,7 +3,6 @@ import { head, logo } from './views.js';
 import { icon } from './icons.js';
 import { esc, clock, compact, time } from './html.js';
 import { publicUrl } from './storage.js';
-import { hiddenIn } from './feed.js';
 
 // applies a saved light/dark choice before the page paints; with none saved it follows the device
 const themeScript = `<script>try{const t=localStorage.getItem('xid_theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>`;
@@ -58,15 +57,12 @@ ${fields()}
 </div>
 <label class="inline"><input type="checkbox" name="attest" checked required> Everyone shown is 18 or older, consented to this being published, and I hold the rights and keep proof of all three.</label>
 <button class="btn-main">Upload</button>
-<div class="loading-panel" data-loading role="status" hidden><span class="spinner"></span><p data-stage></p></div></form>
+<div class="loading-panel" data-loading role="status" hidden><span class="load-bar"><i data-bar></i></span><p data-stage></p></div></form>
 <dialog class="modal" data-popup><h2></h2><p></p><button type="button" class="btn-main px-8" data-close>OK</button></dialog>` });
-
-const hiddenNote = tags => hiddenIn(tags).length
-  ? `<p class="danger">Hidden from visitors in ${hiddenIn(tags).join(' and ')} because of its tags.</p>` : '';
 
 export const postsPage = (admin, videos) => shell({ title: 'My Posts', admin, path: '/dashboard/posts', body: videos.length ? videos.map(v => `<article class="post panel">
 <img src="${esc(publicUrl(v.thumbKey))}" alt="" loading="lazy">
-<div><h2>${esc(v.title)}</h2><p>${compact(v.views)} views, ${clock(v.duration)}, ${v.quality}, ${time(v.createdAt)}</p>${hiddenNote(v.tags)}
+<div><h2>${esc(v.title)}</h2><p>${compact(v.views)} views, ${clock(v.duration)}, ${v.quality}, ${time(v.createdAt)}</p>
 <a href="/${esc(v.uploader)}/${esc(encodeURIComponent(v.slug))}">View</a> <button data-toggle="e${v.id}">Edit</button> <button class="danger" data-delete="${v.id}">Delete</button></div>
 <form class="stack" id="e${v.id}" data-edit="${v.id}" hidden>${fields(v)}<button class="btn-main">Save changes</button><p class="status" role="status"></p></form></article>`).join('')
   : '<p class="empty">No posts yet. <a href="/dashboard">Upload your first video.</a></p>' });
