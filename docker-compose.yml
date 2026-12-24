@@ -1,0 +1,33 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://xxtapes:${POSTGRES_PASSWORD}@db:5432/xxtapes
+      SITE_URL: https://${DOMAIN}
+    depends_on:
+      db: { condition: service_healthy }
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: xxtapes
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: xxtapes
+    volumes: ['pgdata:/var/lib/postgresql']
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'xxtapes']
+      interval: 5s
+      retries: 20
+  web:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ['80:80', '443:443']
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes: ['./Caddyfile:/etc/caddy/Caddyfile:ro', 'caddy:/data']
+    depends_on: [app]
+volumes:
+  pgdata:
+  caddy:
