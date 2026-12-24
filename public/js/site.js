@@ -14,48 +14,29 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt
 if (matchMedia('(display-mode: standalone)').matches) $('[data-install]')?.setAttribute('hidden', '');
 navigator.serviceWorker?.register('/sw.js');
 
-// Tell the server which thumbnails were really on screen, so the same ones are not repeated forever.
-const signal = data => navigator.sendBeacon('/api/signal', JSON.stringify(data));
-let seen = [], timer;
-const sendSeen = () => { clearTimeout(timer); if (seen.length) signal({ seen: seen.splice(0, 100) }); };
-const watcher = new IntersectionObserver(entries => {
-  for (const e of entries) if (e.isIntersecting) {
-    seen.push(e.target.dataset.id);
-    watcher.unobserve(e.target);
-    clearTimeout(timer);
-    timer = setTimeout(sendSeen, 2000);
-  }
-}, { threshold: 0.6 });
-const watchCards = () => document.querySelectorAll('.card:not([data-watched])').forEach(c => { c.dataset.watched = 1; watcher.observe(c); });
-watchCards();
-addEventListener('pagehide', sendSeen);
+// remember what this visit clicked (ids only, cleared when the browser session ends)
+function remember(id) {
+  const old = (document.cookie.match(/(?:^|; )xid_watched=([^;]*)/)?.[1] || '').split('.').filter(x => x && x !== id);
+  document.cookie = `xid_watched=${[...old, id].slice(-20).join('.')}; Path=/; SameSite=Lax`;
+}
 
 function preview(card) {
   const thumb = $('.thumb', card);
-  if (!card.dataset.preview) return null;
-  let v = $('video', thumb);
-  if (v) return v;
-  v = document.createElement('video');
-  // stays invisible over the thumbnail until it has frames, so no loading graphic ever shows
-  Object.assign(v, { src: card.dataset.preview, poster: $('img', thumb).src, muted: true, loop: true, playsInline: true, preload: 'auto' });
-  v.style.opacity = 0;
-  v.addEventListener('playing', () => { v.style.opacity = 1; });
+  if (!card.dataset.preview || $('video', thumb)) return;
+  const v = document.createElement('video');
+  Object.assign(v, { src: card.dataset.preview, muted: true, loop: true, playsInline: true });
   thumb.append(v);
   v.play().catch(() => {});
-  return v;
 }
-const stopPreview = card => { delete card.dataset.opening; $('.thumb video', card)?.remove(); };
+const stopPreview = card => { card.classList.remove('loading'); $('.thumb video', card)?.remove(); };
 
-// start fetching the preview the moment a finger or button goes down
-document.addEventListener('pointerdown', e => { const c = e.target.closest('.card'); if (c) preview(c); });
-document.addEventListener('pointercancel', e => { const c = e.target.closest('.card'); if (c) stopPreview(c); });
 document.addEventListener('pointerover', e => {
   const card = e.target.closest('.card');
   if (card && e.pointerType === 'mouse') preview(card);
 });
 document.addEventListener('pointerout', e => {
   const card = e.target.closest('.card');
-  if (card && e.pointerType === 'mouse' && !card.contains(e.relatedTarget) && !card.dataset.opening) stopPreview(card);
+  if (card && e.pointerType === 'mouse' && !card.contains(e.relatedTarget) && !card.classList.contains('loading')) stopPreview(card);
 });
 addEventListener('pageshow', () => document.querySelectorAll('.card').forEach(stopPreview));
 
@@ -63,17 +44,13 @@ document.addEventListener('click', async e => {
   const t = e.target;
   const card = t.closest('.card');
   if (card) {
+    remember(card.dataset.id);
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
-    card.dataset.opening = 1;
-    const video = preview(card);
-    let gone = false;
-    const go = () => { if (!gone) { gone = true; location.href = card.href; } };
-    // leave as soon as the preview has had a moment on screen; it keeps playing while the page loads
-    if (!video) return go();
-    if (!video.paused && video.readyState > 2) setTimeout(go, 150);
-    else video.addEventListener('playing', () => setTimeout(go, 150), { once: true });
-    setTimeout(go, 500);
+    preview(card);
+    card.classList.add('loading');
+    // short pause so the preview is visible, then it keeps playing while the next page loads
+    setTimeout(() => { location.href = card.href; }, 700);
     return;
   }
   if (t.closest('[data-unset]')) e.preventDefault();
@@ -90,10 +67,6 @@ document.addEventListener('click', async e => {
   if (toggle) { const el = document.getElementById(toggle.dataset.toggle); el.hidden = !el.hidden; }
   const copy = t.closest('[data-copy]');
   if (copy) { await navigator.clipboard.writeText(copy.previousElementSibling.value); copy.textContent = 'Copied'; }
-  if (t.closest('[data-forget]')) {
-    await fetch('/api/forget', { method: 'POST' });
-    location.href = '/';
-  }
   const vote = t.closest('[data-vote]');
   if (vote) {
     const r = await fetch(`/api/vote/${vote.dataset.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ field: vote.dataset.vote }) });
@@ -103,10 +76,10 @@ document.addEventListener('click', async e => {
   if (more) {
     more.disabled = true;
     try {
-      const q = new URLSearchParams({ have: [...document.querySelectorAll('#grid .card')].map(c => c.dataset.id).join('.'), path: location.pathname, q: new URLSearchParams(location.search).get('q') || '' });
+      const q = new URLSearchParams({ offset: more.dataset.offset, path: location.pathname, q: new URLSearchParams(location.search).get('q') || '' });
       const r = await (await fetch(`/api/more?${q}`)).json();
       $('#grid').insertAdjacentHTML('beforeend', r.html);
-      watchCards();
+      more.dataset.offset = +more.dataset.offset + +more.dataset.step;
       if (r.done) more.remove();
     } finally { more.disabled = false; }
   }

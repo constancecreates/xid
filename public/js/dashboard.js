@@ -13,87 +13,15 @@ const values = form => {
   out.categories = fd.getAll('categories');
   return out;
 };
-const putWithProgress = (url, file, onPercent) => new Promise((ok, fail) => {
+const putWithProgress = (url, file, bar) => new Promise((ok, fail) => {
   const x = new XMLHttpRequest();
   x.open('PUT', url);
   x.setRequestHeader('content-type', file.type);
-  x.upload.onprogress = e => { if (e.lengthComputable) onPercent(Math.floor(e.loaded / e.total * 100)); };
+  x.upload.onprogress = e => { bar.value = e.loaded / e.total * 100; };
   x.onload = () => x.status < 300 ? ok() : fail(new Error(`Upload failed (${x.status}).`));
   x.onerror = () => fail(new Error('Upload failed. Check your connection and the bucket CORS rule.'));
   x.send(file);
 });
-
-// Saves the post and reads the server's progress lines as they arrive.
-async function publish(body, onMessage) {
-  const r = await fetch('/api/admin/videos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, stream: true }) });
-  if (r.status === 401) location.href = '/login';
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Server error (${r.status}).`);
-  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = '', result;
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    const lines = (buffer + value).split('\n');
-    buffer = lines.pop();
-    for (const text of lines.filter(Boolean)) {
-      const message = JSON.parse(text);
-      if (message.error) throw new Error(message.error);
-      if (message.done) result = message;
-      else onMessage(message);
-    }
-  }
-  if (!result) throw new Error('The server stopped before finishing. The file may be too large. Check My Posts before trying again.');
-  return result;
-}
-
-function popup(title, message) {
-  const box = $('[data-popup]');
-  $('h2', box).textContent = title;
-  $('p', box).textContent = message;
-  box.showModal();
-}
-
-async function upload(form) {
-  // read everything first: disabled fields are left out of FormData
-  const body = values(form), file = form.elements.file.files[0];
-  const panel = $('[data-loading]', form), stage = $('[data-stage]', form);
-  if (!body.categories.length) { $('.dropdown', form).open = true; return popup('Upload failed', 'Tick at least one category.'); }
-  if (!file && !body.sourceUrl) return popup('Upload failed', 'Choose a video file or paste a direct video URL.');
-  const controls = [...form.querySelectorAll('input, button, textarea')];
-  const lock = on => { controls.forEach(c => { c.disabled = on; }); form.classList.toggle('busy', on); };
-  const show = (text, width) => { stage.textContent = text; $('[data-bar]', form).style.width = `${width}%`; };
-  // the last tenth of the bar is for the thumbnail and preview
-  const uploading = percent => percent >= 100 ? show('Finalising...', 95) : show(`Uploading video...${percent}%`, Math.max(3, percent * 0.9));
-  const stay = e => e.preventDefault();
-  lock(true);
-  $('.dropdown', form).open = false;
-  panel.hidden = false;
-  show('Starting upload...', 3);
-  addEventListener('beforeunload', stay);
-  try {
-    if (file) {
-      delete body.sourceUrl;
-      const { key, url } = await call('/api/admin/upload-url', 'POST', { type: file.type });
-      await putWithProgress(url, file, uploading);
-      body.key = key;
-      show('Finalising...', 95);
-    }
-    const result = await publish(body, m => uploading(m.percent));
-    lock(false);
-    form.reset();
-    showMedia(form);
-    $('[data-picked]', form).textContent = 'Select categories';
-    $('[data-count]', form).textContent = '0/140';
-    show('Done', 100);
-    popup('Upload successful', 'Your video is now on the site.');
-  } catch (err) {
-    popup('Upload failed', err.message);
-  } finally {
-    removeEventListener('beforeunload', stay);
-    lock(false);
-    panel.hidden = true;
-  }
-}
 
 function showMedia(form, source) {
   const box = $('[data-media]', form), name = $('[data-media-name]', form), file = form.elements.file.files[0];
@@ -117,23 +45,49 @@ document.addEventListener('input', e => {
     $('[data-picked]', form).textContent = new FormData(form).getAll('categories').join(', ') || 'Select categories';
 });
 document.addEventListener('change', e => {
-  const { name, form } = e.target;
-  if (name === 'file') { form.elements.sourceUrl.value = ''; showMedia(form, 'file'); }
-  if (name === 'sourceUrl') { if (e.target.value) form.elements.file.value = ''; showMedia(form, e.target.value ? 'url' : 'file'); }
+  if (e.target.name === 'file') showMedia(e.target.form, 'file');
+  if (e.target.name === 'sourceUrl') showMedia(e.target.form, 'url');
 });
+// Enter in the URL box should import the URL, not press the first button
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.name === 'sourceUrl') { e.preventDefault(); $('button[value=url]', e.target.form).click(); }
+});
+
 document.addEventListener('submit', async e => {
   e.preventDefault();
   const form = e.target, status = $('.status', form);
-  if (form.matches('[data-upload]')) return upload(form);
   const buttons = form.querySelectorAll('button:not([type=button])');
-  buttons.forEach(x => { x.disabled = true; });
+  const method = e.submitter?.value;
+  buttons.forEach(b => { b.disabled = true; });
   status.textContent = '';
   try {
     if (form.matches('[data-login]')) { await call('/api/login', 'POST', values(form)); location.replace('/dashboard'); }
     if (form.matches('[data-settings]')) { await call('/api/admin/settings', 'PUT', values(form)); status.textContent = 'Links saved.'; }
     if (form.dataset.edit) { await call(`/api/admin/videos/${form.dataset.edit}`, 'PUT', values(form)); location.reload(); }
+    if (form.matches('[data-upload]')) {
+      const body = values(form), bar = $('progress', form);
+      if (!body.categories.length) { $('.dropdown', form).open = true; throw new Error('Tick at least one category.'); }
+      if (method === 'file') {
+        delete body.sourceUrl;
+        const file = form.elements.file.files[0];
+        if (!file) throw new Error('Choose a video file.');
+        const { key, url } = await call('/api/admin/upload-url', 'POST', { type: file.type });
+        bar.hidden = false;
+        status.textContent = 'Uploading...';
+        await putWithProgress(url, file, bar);
+        body.key = key;
+      } else if (!body.sourceUrl) throw new Error('Paste the video link.');
+      status.textContent = 'Making the thumbnail and preview. Keep this page open.';
+      await call('/api/admin/videos', 'POST', body);
+      form.reset();
+      showMedia(form);
+      $('[data-picked]', form).textContent = 'Select categories';
+      $('[data-count]', form).textContent = '0/140';
+      bar.hidden = true;
+      status.textContent = 'Uploaded. It is now on the home page.';
+    }
   } catch (err) { status.textContent = err.message; }
-  buttons.forEach(x => { x.disabled = false; });
+  buttons.forEach(b => { b.disabled = false; });
 });
 
 document.addEventListener('click', async e => {
@@ -154,10 +108,6 @@ document.addEventListener('click', async e => {
   }
   if (t.dataset.toggle) { const el = document.getElementById(t.dataset.toggle); el.hidden = !el.hidden; }
   if (t.closest('[data-logout]')) { await call('/api/logout', 'POST'); location.href = '/login'; }
-  if (t.dataset.deleteReport && confirm('Delete this report permanently?')) {
-    try { await call(`/api/admin/reports/${t.dataset.deleteReport}`, 'DELETE'); t.closest('.post').remove(); }
-    catch (err) { alert(err.message); }
-  }
   if (t.dataset.delete && confirm('Delete this video for good?')) {
     try { await call(`/api/admin/videos/${t.dataset.delete}`, 'DELETE'); t.closest('.post').remove(); }
     catch (err) { alert(err.message); }
