@@ -37,8 +37,8 @@ export const loginPage = () => `${head('Sign in', { noindex: true })}${themeScri
 
 function fields(v = {}) {
   const chosen = v.categories || [];
-  return `<label><span class="label-row">Title<small data-count>${(v.title || '').length}/140</small></span>
-<input name="title" maxlength="140" required placeholder="Give your video a title" value="${esc(v.title)}"></label>
+  return `<label><span class="label-row">Title<small data-count>${(v.title || '').length}/1000</small></span>
+<input name="title" maxlength="1000" required placeholder="Give your video a title" value="${esc(v.title)}"></label>
 <div class="field"><span>Categories</span><details class="dropdown"><summary><span data-picked>${chosen.length ? esc(chosen.join(', ')) : 'Select categories'}</span>${icon('chevron')}</summary>
 <div class="checks">${CATEGORIES.map(c => `<label><input type="checkbox" name="categories" value="${c}" ${chosen.includes(c) ? 'checked' : ''}>${c}</label>`).join('')}</div></details></div>
 <label>Tags<input name="tags" placeholder="Separate with commas (hidden from visitors)" value="${esc(v.tags?.join(', '))}"></label>`;
