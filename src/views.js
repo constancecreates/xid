@@ -7,11 +7,15 @@ export { icon };
 
 export const logo = '<a href="/" class="logo" aria-label="xxtapes home"><b>xx</b>tapes</a>';
 
-export function head(title, { description = 'xxtapes videos', image = '', noindex = false } = {}) {
+export function head(title, { description = 'xxtapes videos', image = '', noindex = false, canonical = '' } = {}) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)}</title><meta name="description" content="${esc(description)}">
 <meta name="rating" content="RTA-5042-1996-1400-1577-RTA">
+<meta name="rating" content="adult">
+${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ''}
+${[['google-site-verification', 'GOOGLE_VERIFY'], ['msvalidate.01', 'BING_VERIFY'], ['yandex-verification', 'YANDEX_VERIFY']]
+  .map(([name, key]) => process.env[key] ? `<meta name="${name}" content="${esc(process.env[key])}">` : '').join('')}
 ${noindex ? '<meta name="robots" content="noindex">' : ''}${image ? `<meta property="og:image" content="${esc(image)}">` : ''}
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
