@@ -39,7 +39,7 @@ export function layout({ title, body, settings, admin, meta, scripts = '' }) {
   return `${head(title, meta)}<body>
 <header class="topbar site">
   <div class="flex"><button class="icon-btn" data-open="menu" aria-label="Open menu">${icon('menu')}</button>
-  <button class="icon-btn" data-search aria-label="Search">${icon('search')}</button></div>
+  <button class="install-btn !w-auto gap-1.5 px-2.5 text-sm font-bold whitespace-nowrap" data-install aria-label="Install app" title="Add to Home screen"><span class="max-[22.4rem]:hidden">Install app</span>${icon('install')}</button></div>
   ${logo}
   <button class="install-btn" data-install aria-label="Add to Home screen" title="Add to Home screen">${icon('install')}</button>
 </header>
