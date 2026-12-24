@@ -49,7 +49,7 @@ export function layout({ title, body, settings, admin, meta, scripts = '' }) {
 <main>${body}</main>
 <footer class="footer">
   <p><strong>Xid</strong> is a video site for adults aged 18 and over. Parents can block it: this site carries the RTA label.</p>
-  <nav>${FOOTER.map(([k, l]) => footerItem(links, k, l)).join('')}<a href="/content-removal">Content removal</a><button type="button" data-forget>Reset my recommendations</button></nav>
+  <nav>${FOOTER.map(([k, l]) => footerItem(links, k, l)).join('')}<a href="/content-removal">Content removal</a></nav>
 </footer>
 <dialog id="install-help" class="modal"><h2>Add Xid to your Home screen</h2>
   <p>iPhone or iPad: tap Share, then Add to Home Screen.</p><p>Android or desktop: open the browser menu, then choose Install app or Add to Home screen.</p>
@@ -91,10 +91,11 @@ ${pagination(base, page, pages)}`;
 }
 
 export function player(v, settings, admin) {
-  const type = v.videoKey.endsWith('.webm') ? 'video/webm' : 'video/mp4';
   return `<div class="player" data-player data-id="${v.id}" data-vast="${esc(admin ? '' : settings.vast || '')}">
-  <video id="xid-player" poster="${esc(publicUrl(v.thumbKey))}" controls controlslist="nodownload" playsinline preload="metadata">
-  <source src="${esc(publicUrl(v.videoKey))}" type="${type}"></video></div>`;
+  <video src="${esc(publicUrl(v.videoKey))}" poster="${esc(publicUrl(v.thumbKey))}" controls playsinline preload="metadata"></video>
+  <button class="big-play" aria-label="Play video"></button>
+  <a class="ad-click" target="_blank" rel="sponsored noopener" hidden>Visit advertiser</a>
+  <button class="ad-skip" hidden></button></div>`;
 }
 
 export function videoPage({ v, related, settings, admin, origin }) {
