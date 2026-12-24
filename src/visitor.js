@@ -15,6 +15,8 @@ const cookie = (value, age, secure) =>
   `xxtapes_vid=${value}; Path=/; Max-Age=${age}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
 
 export async function visitor(req, res, ip, secure) {
+  if (/bot|crawl|spider|slurp|bingpreview|google-inspectiontool/i.test(req.headers['user-agent'] || ''))
+  return { profile: emptyProfile(), remember() {}, async save() {}, async forget() {} };
   const data = await db();
   let id = cookies(req).xxtapes_vid;
   const known = /^[a-f0-9]{32}$/.test(id || '');
