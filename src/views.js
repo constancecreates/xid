@@ -39,9 +39,9 @@ export function layout({ title, body, settings, admin, meta, scripts = '' }) {
   return `${head(title, meta)}<body>
 <header class="topbar site">
   <div class="flex"><button class="icon-btn" data-open="menu" aria-label="Open menu">${icon('menu')}</button>
-  <button class="install-btn !w-auto gap-1.5 px-2.5 text-sm font-bold whitespace-nowrap" data-install aria-label="Install app" title="Add to Home screen"><span class="max-[22.4rem]:hidden">Install app</span>${icon('install')}</button></div>
+  <button class="icon-btn" data-search aria-label="Search">${icon('search')}</button></div>
   ${logo}
-  <button class="install-btn" data-install aria-label="Add to Home screen" title="Add to Home screen">${icon('install')}</button>
+  <button class="install-btn !w-auto gap-1.5 px-2.5 text-sm font-bold whitespace-nowrap" data-install aria-label="Install app" title="Add to Home screen"><span class="max-[22.4rem]:hidden">Install app</span>${icon('install')}</button>
 </header>
 <nav class="subheader">${SUBHEADER.map(([k, l]) => adLink(links, k, `<i class="${k === 'join' ? 'red-tag' : ''}">${icon(k)}</i><span>${l}</span>`)).join('')}</nav>
 <form class="searchbar" action="/search" hidden><input name="q" type="search" placeholder="Search xxtapes videos" aria-label="Search videos" required><button aria-label="Search">${icon('search')}</button></form>
