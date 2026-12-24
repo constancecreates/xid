@@ -51,7 +51,7 @@ export function layout({ title, body, settings, admin, meta, scripts = '' }) {
 <footer class="footer">
   <p class="!text-left !leading-normal"><strong>xxtapes</strong> is a free hosting service for porn videos. We convert your files to various formats. You can grab our 'embed code' to display any video on another website. Every video uploaded, is shown on our indexes more or less three days after uploading. About 200 to 500 adult videos are uploaded each day. Our pages (everything that you see hosted on www.xxtapes.com) contain absolutely no spyware/adware/trojan/etc. There is no charge (no hidden charges either) for viewing our videos.<br><br>
 
-<strong>xxtapes</strong> is rated with RTA label. Parents, you can easily block access to this site. Please <a style="text-decoration: underline;" href="#">read this page</a> for more informations.</p><br>
+<strong>xxtapes</strong> is rated with RTA label. Parents, you can easily block access to this site. Please <a style="text-decoration: underline;" href="#">read this page</a> for more informations.</p><hr class="my-3 border-0 border-t border-[var(--line)]" />
   <nav>${FOOTER.map(entry => footerItem(links, ...entry)).join('')}<a href="/content-removal">Content removal</a><button type="button" data-forget>Reset my recommendations</button></nav>
 </footer>
 <dialog id="install-help" class="modal"><h2>Add xxtapes to your Home screen</h2>
