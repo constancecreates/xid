@@ -3,7 +3,7 @@ const $ = (s, el = document) => el.querySelector(s);
 // age gate
 let adult = false;
 try { adult = localStorage.getItem('xxtapes_adult') === '1'; } catch {}
-if (!adult && $('#age')) $('#age').hidden = false;
+if (!adult && $('#age') && !/bot|crawl|spider|slurp|google-inspectiontool/i.test(navigator.userAgent)) $('#age').hidden = false;
 
 // lets iOS show :active styles on tap
 document.addEventListener('touchstart', () => {}, { passive: true });
