@@ -303,7 +303,7 @@ if (route === '/sitemap.xml') return send(res, 200, sitemap(await data.all(), or
       return send(res, 200, page(`${v.title} - xxtapes`, view.videoPage({ v, related, settings, admin, origin }),
         { meta: { image: new URL(store.publicUrl(v.thumbKey), origin).href,
     description: `${v.title}. ${v.categories.join(', ')} video on xxtapes.` },
-  scripts: scripts + videoSchema(v, origin) }
+  scripts: scripts + videoSchema(v, origin) }));
     }
 
     const search = url.searchParams.get('q') || '';
