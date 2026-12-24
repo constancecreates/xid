@@ -13,6 +13,7 @@ import { slugify, catSlug, esc } from './html.js';
 import * as view from './views.js';
 import * as dash from './dashboard.js';
 import { LEGAL } from './legal.js';
+import { robots, sitemap, videoSchema } from './seo.js';
 
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
 const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -20,7 +21,7 @@ const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg
 
 const send = (res, status, body, type = 'text/html; charset=utf-8', headers = {}) => {
   res.writeHead(status, { 'content-type': type, 'cache-control': 'private, no-store',
-    'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', ...headers });
+    'x-content-type-options': 'nosniff', rating: 'adult', 'referrer-policy': 'strict-origin-when-cross-origin', ...headers });
   res.end(body);
 };
 const json = (res, data, status = 200, headers) => send(res, status, JSON.stringify(data), 'application/json', headers);
@@ -264,7 +265,10 @@ export async function handle(req, res) {
 
     const settings = await data.getSettings();
     const origin = process.env.SITE_URL?.replace(/\/$/, '') || `${secure ? 'https' : 'http'}://${req.headers.host}`;
-    const page = (title, body, extra = {}) => view.layout({ title, body, settings, admin, ...extra });
+    const page = (title, body, extra = {}) => view.layout({ title, body, settings, admin, ...extra,
+  meta: { canonical: origin + encodeURI(route), ...extra.meta } });
+if (route === '/robots.txt') return send(res, 200, robots(origin), 'text/plain; charset=utf-8');
+if (route === '/sitemap.xml') return send(res, 200, sitemap(await data.all(), origin), 'application/xml; charset=utf-8');
     const scripts = '<script src="https://cdn.fluidplayer.com/v3/current/fluidplayer.min.js" defer></script><script src="/js/player.js" defer></script>';
     const notFound = () => send(res, 404, page('Not found', '<p class="empty">That page does not exist. <a href="/">Go to the newest videos.</a></p>'));
 
@@ -297,7 +301,9 @@ export async function handle(req, res) {
       await who.save();
       const related = rank(rows, who.profile, { exclude: v.id }).slice(0, RELATED);
       return send(res, 200, page(`${v.title} - xxtapes`, view.videoPage({ v, related, settings, admin, origin }),
-        { meta: { image: new URL(store.publicUrl(v.thumbKey), origin).href }, scripts }));
+        { meta: { image: new URL(store.publicUrl(v.thumbKey), origin).href,
+    description: `${v.title}. ${v.categories.join(', ')} video on xxtapes.` },
+  scripts: scripts + videoSchema(v, origin) }
     }
 
     const search = url.searchParams.get('q') || '';
