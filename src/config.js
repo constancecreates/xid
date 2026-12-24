@@ -22,10 +22,10 @@ export const MENU = [
   ['games', 'Games'], ['liveVideos', 'Live videos'], ['mySubs', 'My subs'], ['history', 'History']
 ];
 export const FOOTER = [
-  ['makeMoney', 'Make money with Xid'], ['terms', 'Terms of service'], ['privacy', 'Privacy policy'],
+  ['makeMoney', 'Make money with xxtapes'], ['terms', 'Terms and conditions', '/terms'], ['privacy', 'Privacy policy', '/privacy-policy'],
   ['cookies', 'Cookie preferences'], ['uploadVideos', 'Upload your videos'], ['advertising', 'Advertising'],
-  ['rss', 'RSS'], ['deletes', 'Deletes'], ['privacyNotice', 'Privacy notice'], ['premium', 'Premium'], ['more', 'More']
+  ['rss', 'RSS'], ['deletes', 'Deletes'], ['privacyNotice', 'Privacy notice', '/privacy-notice'], ['premium', 'Premium'], ['more', 'More']
 ];
 export const LINK_GROUPS = [
-  ['Subheader', SUBHEADER], ['Menu', MENU], ['Footer', FOOTER], ['Video page', [['download', 'Download button']]]
+  ['Subheader', SUBHEADER], ['Menu', MENU], ['Footer', FOOTER.filter(entry => !entry[2])], ['Video page', [['download', 'Download button']]]
 ];

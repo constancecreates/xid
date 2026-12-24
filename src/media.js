@@ -41,7 +41,7 @@ export async function probe(input) {
 export async function processVideo(videoKey, knownFile) {
   const input = knownFile || (isS3() ? presign('GET', videoKey) : localPath(videoKey));
   const meta = await probe(input);
-  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'xid-'));
+  const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'xxtapes-'));
   const id = crypto.randomUUID();
   try {
     const thumb = path.join(dir, 't.jpg'), preview = path.join(dir, 'p.mp4');
@@ -88,7 +88,7 @@ export async function download(source, onProgress = () => {}) {
   if (!res.ok || !['video/mp4', 'video/webm'].includes(type))
     throw new Error('Paste a direct link to an MP4 or WebM file, not a web page.');
   const max = Number(process.env.MAX_IMPORT_MB || 450) * 1024 * 1024;
-  const file = path.join(os.tmpdir(), `xid-${crypto.randomUUID()}`);
+  const file = path.join(os.tmpdir(), `xxtapes-${crypto.randomUUID()}`);
   let got = 0;
   const total = Number(res.headers.get('content-length')) || 0;
   const limit = new Transform({

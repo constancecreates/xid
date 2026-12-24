@@ -22,11 +22,11 @@ export function checkLogin(username, password) {
 export function sessionCookie(user, secure) {
   const body = Buffer.from(JSON.stringify({ u: user, exp: Date.now() + 12 * 3600e3 })).toString('base64url');
   const value = user ? `${body}.${sign(body)}` : '';
-  return `xid_admin=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${user ? 43200 : 0}${secure ? '; Secure' : ''}`;
+  return `xxtapes_admin=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${user ? 43200 : 0}${secure ? '; Secure' : ''}`;
 }
 
 export function currentAdmin(req) {
-  const [body, mac] = (cookies(req).xid_admin || '').split('.');
+  const [body, mac] = (cookies(req).xxtapes_admin || '').split('.');
   if (!body || !mac || !same(mac, sign(body))) return null;
   const data = JSON.parse(Buffer.from(body, 'base64url'));
   return data.exp > Date.now() && data.u === process.env.ADMIN_USERNAME ? data.u : null;

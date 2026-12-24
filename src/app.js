@@ -6,11 +6,13 @@ import { db } from './db.js';
 import * as store from './storage.js';
 import { processVideo, download } from './media.js';
 import { currentAdmin, checkLogin, sessionCookie, cookies, throttled } from './auth.js';
-import { rank, regionFor } from './feed.js';
-import { CATEGORIES, BLOCKED_TERMS, LINK_GROUPS, PER_PAGE, RELATED, APPLY_REGION_TO_CATEGORY_PAGES } from './config.js';
+import { rank, opened, watched, shown, hasTaste } from './feed.js';
+import { visitor } from './visitor.js';
+import { CATEGORIES, BLOCKED_TERMS, LINK_GROUPS, PER_PAGE, RELATED, MORE } from './config.js';
 import { slugify, catSlug, esc } from './html.js';
 import * as view from './views.js';
 import * as dash from './dashboard.js';
+import { LEGAL } from './legal.js';
 
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
 const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -73,19 +75,21 @@ function cleanFields(body) {
   return { title, categories, tags };
 }
 
-async function createVideo(body, admin) {
+async function createVideo(body, admin, onProgress = () => {}) {
   const fields = cleanFields(body);
   if (!body.attest) throw new Error('Confirm age, consent and rights before uploading.');
   const data = await db();
   let videoKey = body.key, temp;
   try {
     if (body.sourceUrl) {
-      temp = await download(body.sourceUrl);
+      // first half of the bar is fetching the link, second half is saving it to storage
+      temp = await download(body.sourceUrl, f => onProgress(f * 50));
       videoKey = `${crypto.randomUUID()}.${temp.type === 'video/webm' ? 'webm' : 'mp4'}`;
-      await store.putFile(videoKey, temp.file, temp.type);
+      await store.putFile(videoKey, temp.file, temp.type, f => onProgress(50 + f * 50));
     } else if (!isKey(videoKey) || !(await store.exists(videoKey))) throw new Error('Choose a video file.');
     const rows = await data.all();
     if (rows.some(v => v.videoKey === videoKey)) throw new Error('That file is already posted.');
+    onProgress(100);
     const media = await processVideo(videoKey, temp?.file);
     let slug = slugify(fields.title);
     for (let n = 2; rows.some(v => v.uploader === admin && v.slug === slug); n++) slug = `${slugify(fields.title)}_${n}`;
@@ -98,15 +102,35 @@ async function createVideo(body, admin) {
   }
 }
 
+// Sends one JSON object per line while a video is imported and processed.
+async function streamUpload(res, body, admin) {
+  res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no' });
+  const line = data => res.write(JSON.stringify(data) + '\n');
+  let last = -1;
+  try {
+    const video = await createVideo(body, admin, value => {
+      const percent = Math.floor(value);
+      if (percent > last) line({ percent: (last = percent) });
+    });
+    line({ done: true, id: video.id });
+  } catch (e) {
+    console.error(e);
+    line({ error: e.message || 'Upload failed.' });
+  }
+  res.end();
+}
+
 async function api(req, res, route, admin, ip, secure) {
   const data = await db();
   const [, , a, b] = route.split('/');
   if (req.method === 'GET' && a === 'more') {
     const q = new URL(req.url, 'http://x').searchParams;
-    const offset = Math.max(0, parseInt(q.get('offset')) || 0);
-    const list = await feed(req, data, q.get('path') || '/', q.get('q') || '');
-    return json(res, { html: (list?.rows || []).slice(offset, offset + 8).map(view.card).join(''),
-      done: !list || offset + 8 >= list.rows.length });
+    // skip what is already on screen, because the order can change while someone browses
+    const have = new Set((q.get('have') || '').split('.').map(Number));
+    const { profile } = await visitor(req, res, ip, secure);
+    const list = await feed(data, profile, q.get('path') || '/', q.get('q') || '');
+    const left = (list?.rows || []).filter(v => !have.has(v.id));
+    return json(res, { html: left.slice(0, MORE).map(view.card).join(''), done: left.length <= MORE });
   }
   // same-origin check for every state change
   const origin = req.headers.origin;
@@ -118,6 +142,21 @@ async function api(req, res, route, admin, ip, secure) {
     if (cookies(req)[name] || !['views', 'likes', 'dislikes'].includes(field)) return json(res, { counted: false });
     await data.bump(id, field);
     return json(res, { counted: true }, 200, { 'set-cookie': `${name}=1; Path=/; Max-Age=21600; SameSite=Lax` });
+  }
+  if (req.method === 'POST' && a === 'signal') {
+    const body = await input(req);
+    const rows = await data.all();
+    const who = await visitor(req, res, ip, secure);
+    const ids = new Set(rows.map(v => v.id));
+    shown(who.profile, [].concat(body.seen || []).map(Number).filter(id => ids.has(id)).slice(0, 100));
+    const video = rows.find(v => v.id === Number(body.watch?.id));
+    if (video) watched(who.profile, video, Number(body.watch.seconds) || 0);
+    await who.save();
+    return json(res, { ok: true });
+  }
+  if (req.method === 'POST' && a === 'forget') {
+    await (await visitor(req, res, ip, secure)).forget();
+    return json(res, { ok: true });
   }
   if (req.method === 'POST' && a === 'login') {
     if (throttled(ip)) return json(res, { error: 'Too many tries. Wait 15 minutes.' }, 429);
@@ -143,7 +182,11 @@ async function api(req, res, route, admin, ip, secure) {
   }
   if (b === 'videos') {
     const id = Number(route.split('/')[4]);
-    if (req.method === 'POST') return json(res, { id: (await createVideo(await input(req), admin)).id });
+    if (req.method === 'POST') {
+      const body = await input(req);
+      if (body.stream) return await streamUpload(res, body, admin);
+      return json(res, { id: (await createVideo(body, admin)).id });
+    }
     const video = (await data.all()).find(v => v.id === id && v.uploader === admin);
     if (!video) return json(res, { error: 'Video not found.' }, 404);
     if (req.method === 'PUT') { await data.update(id, cleanFields(await input(req))); return json(res, { ok: true }); }
@@ -152,6 +195,10 @@ async function api(req, res, route, admin, ip, secure) {
       await Promise.all([video.videoKey, video.thumbKey, video.previewKey].map(store.remove));
       return json(res, { ok: true });
     }
+  }
+  if (req.method === 'DELETE' && b === 'reports') {
+    await data.removeReport(Number(route.split('/')[4]));
+    return json(res, { ok: true });
   }
   if (req.method === 'PUT' && b === 'settings') {
     const body = await input(req);
@@ -167,29 +214,23 @@ async function api(req, res, route, admin, ip, secure) {
   return json(res, { error: 'Not found.' }, 404);
 }
 
-const RESERVED = new Set(['login', 'dashboard', 'api', 'search', 'channel', 'embed', 'content-removal', 'uploads']);
-const watchedIds = req => (cookies(req).xid_watched || '').split('.').map(Number).filter(Boolean).slice(-20);
-const countryOf = req => process.env.FORCE_COUNTRY || req.headers['x-vercel-ip-country'] || req.headers['cf-ipcountry'] || '';
-
+const RESERVED = new Set(['terms', 'privacy-policy', 'privacy-notice', 'login', 'dashboard', 'api', 'search', 'channel', 'embed', 'content-removal', 'uploads']);
 // Resolves a listing path to its heading, page number and full ordered list of videos.
-async function feed(req, data, route, search = '') {
+async function feed(data, profile, route, search = '') {
   const parts = route.split('/').filter(Boolean);
   const page = /^\d+$/.test(parts.at(-1) || '') ? Number(parts.pop()) : 1;
   if (page < 1) return null;
   const rows = await data.all();
-  const region = regionFor(countryOf(req));
-  const watched = watchedIds(req);
-  if (!parts.length) return { heading: watched.length ? 'For you' : 'Newest videos', base: '/', page, rows: rank(rows, { region, watched }) };
+  const list = (heading, base, items) => ({ heading, base, page, rows: rank(items, profile) });
+  if (!parts.length) return list(hasTaste(profile) ? 'For you' : 'Newest videos', '/', rows);
   if (parts[0] === 'search' && parts.length === 1) {
     const q = search.toLowerCase();
-    return { heading: `Results for "${search}"`, base: '/search', page, rows: rank(rows.filter(v => v.title.toLowerCase().includes(q)), { region }) };
+    return list(`Results for "${search}"`, '/search', rows.filter(v => v.title.toLowerCase().includes(q)));
   }
   if (parts[0] === 'channel' && parts.length === 2)
-    return { heading: parts[1], base: `/channel/${parts[1]}`, page, rows: rank(rows.filter(v => v.uploader === parts[1]), { region }) };
+    return list(parts[1], `/channel/${parts[1]}`, rows.filter(v => v.uploader === parts[1]));
   const category = parts.length === 1 && CATEGORIES.find(c => catSlug(c) === parts[0]);
-  if (!category) return null;
-  return { heading: `${category} videos`, base: `/${parts[0]}`, page,
-    rows: rank(rows.filter(v => v.categories.includes(category)), APPLY_REGION_TO_CATEGORY_PAGES ? { region } : {}) };
+  return category ? list(`${category} videos`, `/${parts[0]}`, rows.filter(v => v.categories.includes(category))) : null;
 }
 
 export async function handle(req, res) {
@@ -224,15 +265,18 @@ export async function handle(req, res) {
     const settings = await data.getSettings();
     const origin = process.env.SITE_URL?.replace(/\/$/, '') || `${secure ? 'https' : 'http'}://${req.headers.host}`;
     const page = (title, body, extra = {}) => view.layout({ title, body, settings, admin, ...extra });
-    const scripts = '<script src="/js/player.js" defer></script>';
+    const scripts = '<script src="https://cdn.fluidplayer.com/v3/current/fluidplayer.min.js" defer></script><script src="/js/player.js" defer></script>';
     const notFound = () => send(res, 404, page('Not found', '<p class="empty">That page does not exist. <a href="/">Go to the newest videos.</a></p>'));
 
+    const legal = Object.hasOwn(LEGAL, route.slice(1)) && LEGAL[route.slice(1)];
+    if (legal) return send(res, 200, page(`${legal.title} - xxtapes`, legal.html()));
+
     if (route === '/content-removal') {
-      if (req.method !== 'POST') return send(res, 200, page('Content removal - Xid', view.removalPage(false)));
+      if (req.method !== 'POST') return send(res, 200, page('Content removal - xxtapes', view.removalPage(false)));
       if (throttled('report:' + ip)) return send(res, 429, 'Try again later.', 'text/plain');
       const b = await input(req);
       await data.addReport({ url: String(b.url || '').slice(0, 500), email: String(b.email || '').slice(0, 200), reason: String(b.reason || '').slice(0, 2000), at: Date.now() });
-      return send(res, 200, page('Report sent - Xid', view.removalPage(true)));
+      return send(res, 200, page('Report sent - xxtapes', view.removalPage(true)));
     }
 
     const parts = route.split('/').filter(Boolean);
@@ -247,15 +291,21 @@ export async function handle(req, res) {
       const rows = await data.all();
       const v = rows.find(x => x.uploader === parts[0] && x.slug === parts[1]);
       if (!v) return notFound();
-      const related = rank(rows, { region: regionFor(countryOf(req)), watched: [...watchedIds(req), v.id], exclude: v.id }).slice(0, RELATED);
-      return send(res, 200, page(`${v.title} - Xid`, view.videoPage({ v, related, settings, admin, origin }),
+      const who = await visitor(req, res, ip, secure);
+      who.remember();
+      opened(who.profile, v);
+      await who.save();
+      const related = rank(rows, who.profile, { exclude: v.id }).slice(0, RELATED);
+      return send(res, 200, page(`${v.title} - xxtapes`, view.videoPage({ v, related, settings, admin, origin }),
         { meta: { image: new URL(store.publicUrl(v.thumbKey), origin).href }, scripts }));
     }
 
     const search = url.searchParams.get('q') || '';
-    const list = await feed(req, data, route, search);
+    const who = await visitor(req, res, ip, secure);
+    const list = await feed(data, who.profile, route, search);
     if (!list || (list.page > 1 && (list.page - 1) * PER_PAGE >= list.rows.length)) return notFound();
-    return send(res, 200, page(`${list.heading} - Xid`, view.listing({
+    who.remember();
+    return send(res, 200, page(`${list.heading} - xxtapes`, view.listing({
       heading: list.heading, page: list.page, total: list.rows.length,
       videos: list.rows.slice((list.page - 1) * PER_PAGE, list.page * PER_PAGE),
       base: { path: list.base, query: search ? `?q=${encodeURIComponent(search)}` : '' }

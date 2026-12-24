@@ -31,7 +31,7 @@ async function jsonStore() {
     async setSettings(s) { db.settings = s; await save(); },
     async getProfile(key, days = 90) { const p = db.profiles[key]; return fresh(p, days) ? structuredClone(p.data) : null; },
     async saveProfile(key, data) {
-      for (const k in db.profiles) if (!fresh(db.profiles[k], 90)) delete db.profiles[k];
+      for (const k in db.profiles) if (!fresh(db.profiles[k], k.startsWith('ip:') ? 7 : 90)) delete db.profiles[k];
       db.profiles[key] = { data: structuredClone(data), updated: Date.now() };
       await save();
     },
@@ -69,7 +69,7 @@ async function pgStore() {
     },
     async saveProfile(key, data) {
       await q('INSERT INTO profiles (key, data) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET data = $2, updated = now()', [key, data]);
-      if (Math.random() < 0.01) await q("DELETE FROM profiles WHERE updated < now() - interval '90 days'");
+      if (Math.random() < 0.01) await q("DELETE FROM profiles WHERE updated < now() - interval '90 days' OR (key LIKE 'ip:%' AND updated < now() - interval '7 days')");
     },
     async removeProfile(key) { await q('DELETE FROM profiles WHERE key = $1', [key]); },
     async addReport(r) { await q('INSERT INTO reports (data) VALUES ($1)', [r]); },

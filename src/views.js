@@ -5,9 +5,9 @@ import { icon } from './icons.js';
 
 export { icon };
 
-export const logo = '<a href="/" class="logo" aria-label="Xid home"><b>X</b>id</a>';
+export const logo = '<a href="/" class="logo" aria-label="xxtapes home"><b>x</b>xtapes</a>';
 
-export function head(title, { description = 'Xid videos', image = '', noindex = false } = {}) {
+export function head(title, { description = 'xxtapes videos', image = '', noindex = false } = {}) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)}</title><meta name="description" content="${esc(description)}">
@@ -24,7 +24,8 @@ const adLink = (links, key, label, cls = '') => links[key]
   ? `<a class="${cls}" href="${esc(links[key])}" rel="sponsored noopener nofollow" target="_blank">${label}</a>`
   : `<a class="${cls}" href="#" data-unset>${label}</a>`;
 // In the footer, an entry without a URL is plain text, so only real links are underlined.
-const footerItem = (links, key, label) => links[key] ? adLink(links, key, label) : `<span>${label}</span>`;
+const footerItem = (links, key, label, path) => path ? `<a href="${path}">${label}</a>`
+  : links[key] ? adLink(links, key, label) : `<span>${label}</span>`;
 const item = (key, label) => `${icon(key)}<span>${label}</span>`;
 
 export function layout({ title, body, settings, admin, meta, scripts = '' }) {
@@ -39,7 +40,7 @@ export function layout({ title, body, settings, admin, meta, scripts = '' }) {
   <button class="install-btn" data-install aria-label="Add to Home screen" title="Add to Home screen">${icon('install')}</button>
 </header>
 <nav class="subheader">${SUBHEADER.map(([k, l]) => adLink(links, k, `<i class="${k === 'join' ? 'red-tag' : ''}">${icon(k)}</i><span>${l}</span>`)).join('')}</nav>
-<form class="searchbar" action="/search" hidden><input name="q" type="search" placeholder="Search Xid videos" aria-label="Search videos" required><button aria-label="Search">${icon('search')}</button></form>
+<form class="searchbar" action="/search" hidden><input name="q" type="search" placeholder="Search xxtapes videos" aria-label="Search videos" required><button aria-label="Search">${icon('search')}</button></form>
 <dialog id="menu" class="drawer">
   <button class="icon-btn" data-close aria-label="Close menu">${icon('close')}</button>
   ${adLink(links, MENU[0][0], item(...MENU[0]), 'row')}
@@ -48,13 +49,13 @@ export function layout({ title, body, settings, admin, meta, scripts = '' }) {
 </dialog>
 <main>${body}</main>
 <footer class="footer">
-  <p><strong>Xid</strong> is a video site for adults aged 18 and over. Parents can block it: this site carries the RTA label.</p>
-  <nav>${FOOTER.map(([k, l]) => footerItem(links, k, l)).join('')}<a href="/content-removal">Content removal</a></nav>
+  <p><strong>xxtapes</strong> is a video site for adults aged 18 and over. Parents can block it: this site carries the RTA label.</p>
+  <nav>${FOOTER.map(entry => footerItem(links, ...entry)).join('')}<a href="/content-removal">Content removal</a><button type="button" data-forget>Reset my recommendations</button></nav>
 </footer>
-<dialog id="install-help" class="modal"><h2>Add Xid to your Home screen</h2>
+<dialog id="install-help" class="modal"><h2>Add xxtapes to your Home screen</h2>
   <p>iPhone or iPad: tap Share, then Add to Home Screen.</p><p>Android or desktop: open the browser menu, then choose Install app or Add to Home screen.</p>
   <button class="btn" data-close>Close</button></dialog>
-<div id="age" class="age-gate" hidden><div><h2>Are you 18 or older?</h2><p>Xid has sexually explicit videos.</p>
+<div id="age" class="age-gate" hidden><div><h2>Are you 18 or older?</h2><p>xxtapes has sexually explicit videos.</p>
   <button class="btn" data-age>Yes, enter</button><a class="btn btn-quiet" href="https://www.google.com">No, leave</a></div></div>
 <script src="/js/site.js" defer></script>${scripts}${popunder}</body></html>`;
 }
@@ -91,11 +92,10 @@ ${pagination(base, page, pages)}`;
 }
 
 export function player(v, settings, admin) {
+  const type = v.videoKey.endsWith('.webm') ? 'video/webm' : 'video/mp4';
   return `<div class="player" data-player data-id="${v.id}" data-vast="${esc(admin ? '' : settings.vast || '')}">
-  <video src="${esc(publicUrl(v.videoKey))}" poster="${esc(publicUrl(v.thumbKey))}" controls playsinline preload="metadata"></video>
-  <button class="big-play" aria-label="Play video"></button>
-  <a class="ad-click" target="_blank" rel="sponsored noopener" hidden>Visit advertiser</a>
-  <button class="ad-skip" hidden></button></div>`;
+  <video id="xxtapes-player" poster="${esc(publicUrl(v.thumbKey))}" controls controlslist="nodownload" playsinline preload="metadata">
+  <source src="${esc(publicUrl(v.videoKey))}" type="${type}"></video></div>`;
 }
 
 export function videoPage({ v, related, settings, admin, origin }) {

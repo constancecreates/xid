@@ -12,11 +12,11 @@ const ipKey = (req, ip) => 'ip:' + crypto.createHmac('sha256', process.env.SESSI
   .update([ip, req.headers['user-agent'], req.headers['accept-language']].join('|')).digest('hex');
 
 const cookie = (value, age, secure) =>
-  `xid_vid=${value}; Path=/; Max-Age=${age}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
+  `xxtapes_vid=${value}; Path=/; Max-Age=${age}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
 
 export async function visitor(req, res, ip, secure) {
   const data = await db();
-  let id = cookies(req).xid_vid;
+  let id = cookies(req).xxtapes_vid;
   const known = /^[a-f0-9]{32}$/.test(id || '');
   if (!known) id = crypto.randomBytes(16).toString('hex');
   const keys = [`v:${id}`, ...(useIp() ? [ipKey(req, ip)] : [])];

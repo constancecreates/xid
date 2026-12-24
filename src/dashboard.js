@@ -5,7 +5,7 @@ import { esc, clock, compact, time } from './html.js';
 import { publicUrl } from './storage.js';
 
 // applies a saved light/dark choice before the page paints; with none saved it follows the device
-const themeScript = `<script>try{const t=localStorage.getItem('xid_theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>`;
+const themeScript = `<script>try{const t=localStorage.getItem('xxtapes_theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>`;
 
 const NAV = [['/dashboard', 'upload', 'Upload video'], ['/dashboard/posts', 'posts', 'My Posts'],
   ['/dashboard/links', 'links', 'My Ad Links'], ['/dashboard/reports', 'reports', 'Removal reports'], ['/', 'site', 'View site']];
@@ -51,12 +51,14 @@ ${fields()}
 <div class="label-row"><b>Selected media</b><small data-media-name>None selected</small></div>
 <div class="media-box" data-media><p>Select one MP4 or WebM video.</p></div>
 <div class="upload-box"><b>Upload video</b>
-  <div class="source-row"><input type="file" name="file" accept="video/mp4,video/webm" aria-label="Video file"><button class="btn-line" value="file">Upload file</button></div>
+  <input type="file" name="file" accept="video/mp4,video/webm" aria-label="Video file">
   <p class="divider">or use a direct URL</p>
-  <div class="source-row"><input type="url" name="sourceUrl" placeholder="https://cdn.example.com/video.mp4" aria-label="Direct video URL"><button class="btn-line" value="url">Upload URL</button></div>
+  <input type="url" name="sourceUrl" placeholder="https://cdn.example.com/video.mp4" aria-label="Direct video URL">
 </div>
-<label class="inline"><input type="checkbox" name="attest" required> Everyone shown is 18 or older, consented to this being published, and I hold the rights and keep proof of all three.</label>
-<progress max="100" value="0" hidden></progress><p class="status" role="status"></p></form>` });
+<label class="inline"><input type="checkbox" name="attest" checked required> Everyone shown is 18 or older, consented to this being published, and I hold the rights and keep proof of all three.</label>
+<button class="btn-main">Upload</button>
+<div class="loading-panel" data-loading role="status" hidden><span class="load-bar"><i data-bar></i></span><p data-stage></p></div></form>
+<dialog class="modal" data-popup><h2></h2><p></p><button type="button" class="btn-main px-8" data-close>OK</button></dialog>` });
 
 export const postsPage = (admin, videos) => shell({ title: 'My Posts', admin, path: '/dashboard/posts', body: videos.length ? videos.map(v => `<article class="post panel">
 <img src="${esc(publicUrl(v.thumbKey))}" alt="" loading="lazy">
@@ -74,5 +76,5 @@ ${LINK_GROUPS.map(([group, list]) => `<fieldset><legend>${group} links</legend>$
 <p>Ads are switched off while you are signed in. Check them in a private window.</p></form>` });
 
 export const reportsPage = (admin, reports) => shell({ title: 'Removal reports', admin, path: '/dashboard/reports', body: reports.length ? reports.map(r =>
-  `<article class="post panel"><div><p>${time(r.at)}, ${esc(r.email)}</p><p class="break-all">${esc(r.url)}</p><p>${esc(r.reason)}</p></div></article>`).join('')
+  `<article class="post panel"><div><p>${time(r.at)}, ${esc(r.email)}</p><p class="break-all">${esc(r.url)}</p><p>${esc(r.reason)}</p><button type="button" class="danger" data-delete-report="${r.id}">Delete permanently</button></div></article>`).join('')
   : '<p class="empty">No reports.</p>' });
