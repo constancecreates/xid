@@ -5,7 +5,7 @@ import { icon } from './icons.js';
 
 export { icon };
 
-export const logo = '<a href="/" class="logo" aria-label="xxtapes home"><b>x</b>xtapes</a>';
+export const logo = '<a href="/" class="logo" aria-label="xxtapes home"><b>xx</b>tapes</a>';
 
 export function head(title, { description = 'xxtapes videos', image = '', noindex = false } = {}) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
